@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@ViewData["Title"] - Halkah</title>
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/Halkah.styles.css" asp-append-version="true" />
+</head>
+<body>
+@{
+    var currentPath = Context.Request.Path.Value?.ToLower() ?? "";
+    var userName    = Context.Session.GetString("UserName") ?? "";
+    var userRole    = Context.Session.GetString("Role") ?? "";
+    string Nav(string page) => currentPath == page.ToLower() ? "active" : "";
+}
+
+<!-- Mobile Overlay -->
+<div class="sidebar-overlay" id="sidebarOverlay" onclick="closeSidebar()"></div>
+
+<!-- ===== SIDEBAR ===== -->
+<div class="sidebar" id="sidebar">
+
+    <a class="sidebar-brand" asp-page="/Index">
+        <div class="brand-icon">☘</div>
+        <div>
+            <div class="brand-name">Halkah</div>
+            <span class="brand-tag">Dakwah System</span>
+        </div>
+    </a>
+
+    <nav class="sidebar-nav">
+        <div class="nav-label">Overview</div>
+        <a class="sidebar-link @Nav("/index")" asp-page="/Index">
+            <i class="bi bi-grid-fill"></i> Dashboard
+        </a>
+
+        <div class="nav-label">Manage</div>
+        @if (userRole == "Admin")
+        {
+            <a class="sidebar-link @Nav("/manage/halkah")" asp-page="/Manage/Halkah">
+                <i class="bi bi-diagram-3-fill"></i> Halkah
+            </a>
+            <a class="sidebar-link @Nav("/manage/mohala")" asp-page="/Manage/Mohala">
+                <i class="bi bi-geo-alt-fill"></i> Mohala
+            </a>
+        }
+        <a class="sidebar-link @Nav("/manage/karkun")" asp-page="/Manage/Karkun">
+            <i class="bi bi-person-fill"></i> Karkun
+        </a>
+        <a class="sidebar-link @Nav("/manage/amal")" asp-page="/Manage/Amal">
+            <i class="bi bi-heart-fill"></i> Amal
+        </a>
+        @if (userRole == "Admin")
+        {
+            <a class="sidebar-link @Nav("/manage/azam")" asp-page="/Manage/Azam">
+                <i class="bi bi-send-fill"></i> Azam
+            </a>
+        }
+
+        <div class="nav-label">Reports</div>
+        <a class="sidebar-link @Nav("/manage/report")" asp-page="/Manage/Report">
+            <i class="bi bi-file-earmark-bar-graph-fill"></i> Laporan Mingguan
+        </a>
+    </nav>
+
+    @if (!string.IsNullOrEmpty(userName))
+    {
+        <div class="sidebar-foot">
+            <div class="sidebar-user">
+                <div class="user-avatar">@(char.ToUpper(userName[0]))</div>
+                <div class="user-info">
+                    <span class="uname">@userName</span>
+                    <span class="urole">@userRole</span>
+                </div>
+            </div>
+            <a asp-page="/Login" class="btn-logout">
+                <i class="bi bi-box-arrow-right"></i> Logout
+            </a>
+        </div>
+    }
+
+</div><!-- /sidebar -->
+
+<!-- ===== MAIN ===== -->
+<div class="main-wrap">
+
+    <div class="topbar">
+        <button class="btn-hamburger" onclick="toggleSidebar()" aria-label="Menu">
+            <i class="bi bi-list"></i>
+        </button>
+        <span class="topbar-title">@ViewData["Title"]</span>
+        @if (!string.IsNullOrEmpty(userRole))
+        {
+            <span class="badge bg-success bg-opacity-10 text-success border border-success border-opacity-25 small fw-semibold d-none d-sm-inline">@userRole</span>
+        }
+    </div>
+
+    <div class="page-body">
+        @RenderBody()
+    </div>
+
+</div><!-- /main-wrap -->
+
+<script src="~/lib/jquery/dist/jquery.min.js"></script>
+<script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+<script src="~/js/site.js" asp-append-version="true"></script>
+<script>
+function toggleSidebar() {
+    document.getElementById('sidebar').classList.toggle('open');
+    document.getElementById('sidebarOverlay').classList.toggle('open');
+}
+function closeSidebar() {
+    document.getElementById('sidebar').classList.remove('open');
+    document.getElementById('sidebarOverlay').classList.remove('open');
+}
+</script>
+@await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

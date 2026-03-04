@@ -1,0 +1,343 @@
+@page
+@model Halkah.Pages.Manage.KarkunModel
+@{ ViewData["Title"] = "Karkun"; var isAdmin = Model.IsAdmin; }
+
+@if (TempData["ErrorMessage"] is string err)
+{
+    <div class="alert alert-danger alert-dismissible fade show" role="alert">
+        <i class="bi bi-exclamation-triangle me-1"></i><strong>Error:</strong> @err
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+}
+
+<div class="page-header">
+    <h1 class="page-title">Karkun</h1>
+    <button class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#addModal">
+        <i class="bi bi-plus-lg me-1"></i> Add
+    </button>
+</div>
+
+<div class="content-card">
+    <div class="table-responsive">
+        <table class="table table-bordered">
+            <thead>
+                <tr><th>Name</th><th>Category</th><th>Mohala</th><th>Username</th><th>Role</th><th>Phone</th><th>Status</th><th></th></tr>
+            </thead>
+            <tbody>
+                @foreach (var item in Model.Items)
+                {
+                    <tr>
+                        <td class="fw-500">@item.Name</td>
+                        <td class="text-muted small">@item.Category</td>
+                        <td class="text-muted small">@item.MohalaName</td>
+                        <td>@item.Username</td>
+                        <td><span class="badge-status @(item.Role == "Admin" ? "badge-active" : "badge-inactive")">@item.Role</span></td>
+                        <td>@item.PhoneNo</td>
+                        <td><span class="badge-status @(item.Status == "Active" ? "badge-active" : "badge-inactive")">@item.Status</span></td>
+                        <td style="white-space:nowrap">
+                            @if (isAdmin)
+                            {
+                                <button class="btn btn-warning btn-sm"
+                                    data-id="@item.Id"
+                                    data-mohala-id="@item.MohalaId"
+                                    data-name="@item.Name"
+                                    data-age="@item.Age"
+                                    data-phone="@item.PhoneNo"
+                                    data-addr="@item.Address"
+                                    data-username="@item.Username"
+                                    data-role="@item.Role"
+                                    data-status="@item.Status"
+                                    data-category="@item.Category"
+                                    data-pengalaman="@item.Pengalaman"
+                                    data-married-status="@item.MarriedStatus"
+                                    data-wife-count="@item.WifeCount"
+                                    data-pm-list="@System.Text.Json.JsonSerializer.Serialize(item.PengalamanMasuratList)"
+                                    onclick="setEdit(this)"
+                                    data-bs-toggle="modal" data-bs-target="#editModal">
+                                    <i class="bi bi-pencil-fill"></i>
+                                </button>
+                                <form method="post" asp-page-handler="Delete" asp-route-id="@item.Id" style="display:inline">
+                                    <button class="btn btn-danger btn-sm" onclick="return confirm('Delete @item.Name?')">
+                                        <i class="bi bi-trash-fill"></i>
+                                    </button>
+                                </form>
+                            }
+                        </td>
+                    </tr>
+                }
+                @if (!Model.Items.Any())
+                {
+                    <tr><td colspan="8" class="text-center text-muted py-4">No records found.</td></tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Add Modal -->
+<div class="modal fade" id="addModal" tabindex="-1">
+    <div class="modal-dialog modal-lg"><div class="modal-content">
+        <div class="modal-header"><h5>Add Karkun</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+        <form method="post" asp-page-handler="Add">
+            <div class="modal-body">
+                <div class="row g-2">
+                    <div class="col-12">
+                        @if (isAdmin)
+                        {
+                            <select asp-for="Form.MohalaId" class="form-select" onchange="this.nextElementSibling.value=this.options[this.selectedIndex].text" required>
+                                <option value="">-- Select Mohala --</option>
+                                @foreach (var m in Model.MohalaList)
+                                { <option value="@m.Id">@m.Name</option> }
+                            </select>
+                            <input name="Form.MohalaName" class="form-control mt-2" placeholder="Mohala Name (auto)" readonly />
+                        }
+                        else
+                        {
+                            <input type="hidden" name="Form.MohalaId" value="@Model.UserMohalaId" />
+                            <input name="Form.MohalaName" class="form-control" value="@HttpContext.Session.GetString("MohalaName")" readonly />
+                        }
+                    </div>
+                    <div class="col-md-8"><input asp-for="Form.Name" class="form-control" placeholder="Full Name" required /></div>
+                    <div class="col-md-4"><input asp-for="Form.Age" type="number" class="form-control" placeholder="Age" /></div>
+                    <div class="col-md-6"><input asp-for="Form.PhoneNo" class="form-control" placeholder="Phone No" /></div>
+                    <div class="col-md-6"><input asp-for="Form.Address" class="form-control" placeholder="Address" /></div>
+                    <div class="col-md-6"><input asp-for="Form.Username" class="form-control" placeholder="Username" /></div>
+                    <div class="col-md-6"><input asp-for="PlainPassword" type="password" class="form-control" placeholder="Password" /></div>
+                    <div class="col-md-6">
+                        @if (isAdmin)
+                        {
+                            <select asp-for="Form.Role" class="form-select"><option>User</option><option>Admin</option></select>
+                        }
+                        else
+                        {
+                            <input type="hidden" name="Form.Role" value="User" />
+                            <input class="form-control" value="User" readonly />
+                        }
+                    </div>
+                    <div class="col-md-6"><select asp-for="Form.Status" class="form-select"><option>Active</option><option>Inactive</option></select></div>
+
+                    <!-- Category -->
+                    <div class="col-md-6">
+                        <select id="aCategory" name="Form.Category" class="form-select"
+                            onchange="updatePengalamanOpts(this, document.getElementById('aPengalaman'))">
+                            <option value="">-- Category --</option>
+                            <option>Ulamak</option>
+                            <option>Rijal</option>
+                        </select>
+                    </div>
+                    <!-- Pengalaman (options depend on Category) -->
+                    <div class="col-md-6">
+                        <select id="aPengalaman" name="Form.Pengalaman" class="form-select">
+                            <option value="">-- Pengalaman (in same mohala) --</option>
+                        </select>
+                    </div>
+
+                    <!-- Married Status -->
+                    <div class="col-md-6">
+                        <select id="aMarriedStatus" name="Form.MarriedStatus" class="form-select"
+                            onchange="onMarriedChange(this, 'aWifeSection', 'aWifePmContainer')">
+                            <option value="">-- Married Status --</option>
+                            <option>Bujang</option>
+                            <option>Kahwin</option>
+                            <option>Duda</option>
+                        </select>
+                    </div>
+
+                    <!-- Wife section – visible only when Kahwin -->
+                    <div class="col-12" id="aWifeSection" style="display:none">
+                        <div class="row g-2">
+                            <div class="col-md-6">
+                                <select id="aWifeCount" name="Form.WifeCount" class="form-select"
+                                    onchange="buildWifePm(parseInt(this.value)||0, document.getElementById('aWifePmContainer'), 'Form.')">
+                                    <option value="">-- Number of Wives --</option>
+                                    <option value="1">1</option>
+                                    <option value="2">2</option>
+                                    <option value="3">3</option>
+                                    <option value="4">4</option>
+                                </select>
+                            </div>
+                            <div class="col-12">
+                                <div class="row g-2" id="aWifePmContainer"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer"><button type="submit" class="btn btn-primary">Save</button></div>
+        </form>
+    </div></div>
+</div>
+
+<!-- Edit Modal (Admin only) -->
+@if (isAdmin)
+{
+<div class="modal fade" id="editModal" tabindex="-1">
+    <div class="modal-dialog modal-lg"><div class="modal-content">
+        <div class="modal-header"><h5>Edit Karkun</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+        <form method="post" asp-page-handler="Update">
+            <div class="modal-body">
+                <input type="hidden" id="eId" name="Form.Id" />
+                <div class="row g-2">
+                    <div class="col-12">
+                        <select id="eMohalaId" name="Form.MohalaId" class="form-select"
+                            onchange="document.getElementById('eMohalaName').value=this.options[this.selectedIndex].text" required>
+                            <option value="">-- Select Mohala --</option>
+                            @foreach (var m in Model.MohalaList)
+                            { <option value="@m.Id">@m.Name</option> }
+                        </select>
+                        <input type="hidden" id="eMohalaName" name="Form.MohalaName" />
+                    </div>
+                    <div class="col-md-8"><input id="eName" name="Form.Name" class="form-control" placeholder="Full Name" required /></div>
+                    <div class="col-md-4"><input id="eAge" name="Form.Age" type="number" class="form-control" placeholder="Age" /></div>
+                    <div class="col-md-6"><input id="ePhone" name="Form.PhoneNo" class="form-control" placeholder="Phone No" /></div>
+                    <div class="col-md-6"><input id="eAddr" name="Form.Address" class="form-control" placeholder="Address" /></div>
+                    <div class="col-md-6"><input id="eUser" name="Form.Username" class="form-control" placeholder="Username" /></div>
+                    <div class="col-md-6"><input name="PlainPassword" type="password" class="form-control" placeholder="New Password (leave blank)" /></div>
+                    <input type="hidden" id="eHash" name="Form.PasswordHash" />
+                    <div class="col-md-6"><select id="eRole" name="Form.Role" class="form-select"><option>User</option><option>Admin</option></select></div>
+                    <div class="col-md-6"><select id="eStatus" name="Form.Status" class="form-select"><option>Active</option><option>Inactive</option></select></div>
+
+                    <!-- Category -->
+                    <div class="col-md-6">
+                        <select id="eCategory" name="Form.Category" class="form-select"
+                            onchange="updatePengalamanOpts(this, document.getElementById('ePengalaman'))">
+                            <option value="">-- Category --</option>
+                            <option>Ulamak</option>
+                            <option>Rijal</option>
+                        </select>
+                    </div>
+                    <!-- Pengalaman -->
+                    <div class="col-md-6">
+                        <select id="ePengalaman" name="Form.Pengalaman" class="form-select">
+                            <option value="">-- Pengalaman (in same mohala) --</option>
+                        </select>
+                    </div>
+
+                    <!-- Married Status -->
+                    <div class="col-md-6">
+                        <select id="eMarriedStatus" name="Form.MarriedStatus" class="form-select"
+                            onchange="onMarriedChange(this, 'eWifeSection', 'eWifePmContainer')">
+                            <option value="">-- Married Status --</option>
+                            <option>Bujang</option>
+                            <option>Kahwin</option>
+                            <option>Duda</option>
+                        </select>
+                    </div>
+
+                    <!-- Wife section -->
+                    <div class="col-12" id="eWifeSection" style="display:none">
+                        <div class="row g-2">
+                            <div class="col-md-6">
+                                <select id="eWifeCount" name="Form.WifeCount" class="form-select"
+                                    onchange="buildWifePm(parseInt(this.value)||0, document.getElementById('eWifePmContainer'), 'Form.')">
+                                    <option value="">-- Number of Wives --</option>
+                                    <option value="1">1</option>
+                                    <option value="2">2</option>
+                                    <option value="3">3</option>
+                                    <option value="4">4</option>
+                                </select>
+                            </div>
+                            <div class="col-12">
+                                <div class="row g-2" id="eWifePmContainer"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer"><button type="submit" class="btn btn-warning">Update</button></div>
+        </form>
+    </div></div>
+</div>
+}
+
+@section Scripts {
+<script>
+const pengalamanByCategory = {
+    'Ulamak': ['1T', '4B', '40H'],
+    'Rijal':  ['4B', '40H', '3H']
+};
+const pmOpts = ['2B', '40H', '10H', '3H'];
+
+function updatePengalamanOpts(catSel, pSel) {
+    const opts = pengalamanByCategory[catSel.value] || [];
+    pSel.innerHTML = '<option value="">-- Pengalaman (in same mohala) --</option>';
+    opts.forEach(o => {
+        const el = document.createElement('option');
+        el.value = el.textContent = o;
+        pSel.appendChild(el);
+    });
+}
+
+function onMarriedChange(sel, sectionId, pmContainerId) {
+    const section = document.getElementById(sectionId);
+    const isKahwin = sel.value === 'Kahwin';
+    section.style.display = isKahwin ? '' : 'none';
+    if (!isKahwin) {
+        const wc = section.querySelector('select');
+        if (wc) wc.value = '';
+        document.getElementById(pmContainerId).innerHTML = '';
+    }
+}
+
+function buildWifePm(count, container, formPrefix) {
+    container.innerHTML = '';
+    for (let i = 0; i < count; i++) {
+        const div = document.createElement('div');
+        div.className = 'col-12';
+        div.innerHTML =
+            `<label class="form-label small text-muted mb-1">Wife ${i + 1} \u2013 Pengalaman Masturat</label>` +
+            `<select name="${formPrefix}PengalamanMasuratList[${i}]" class="form-select form-select-sm">` +
+            `<option value="">-- Select --</option>` +
+            pmOpts.map(o => `<option value="${o}">${o}</option>`).join('') +
+            `</select>`;
+        container.appendChild(div);
+    }
+}
+
+function setEdit(btn) {
+    const d = btn.dataset;
+
+    document.getElementById('eId').value = d.id;
+
+    const mohSel = document.getElementById('eMohalaId');
+    mohSel.value = d.mohalaId;
+    document.getElementById('eMohalaName').value = mohSel.options[mohSel.selectedIndex]?.text ?? '';
+
+    document.getElementById('eName').value    = d.name;
+    document.getElementById('eAge').value     = d.age;
+    document.getElementById('ePhone').value   = d.phone;
+    document.getElementById('eAddr').value    = d.addr;
+    document.getElementById('eUser').value    = d.username;
+    document.getElementById('eRole').value    = d.role;
+    document.getElementById('eStatus').value  = d.status;
+
+    // Category → populate Pengalaman options then restore value
+    const eCatSel = document.getElementById('eCategory');
+    eCatSel.value = d.category;
+    const ePSel = document.getElementById('ePengalaman');
+    updatePengalamanOpts(eCatSel, ePSel);
+    ePSel.value = d.pengalaman;
+
+    // Married status
+    const eMarSel = document.getElementById('eMarriedStatus');
+    eMarSel.value = d.marriedStatus;
+    const eWifeSection = document.getElementById('eWifeSection');
+    const isKahwin = d.marriedStatus === 'Kahwin';
+    eWifeSection.style.display = isKahwin ? '' : 'none';
+
+    if (isKahwin) {
+        const wcSel = document.getElementById('eWifeCount');
+        wcSel.value = d.wifeCount;
+        const pmCont = document.getElementById('eWifePmContainer');
+        buildWifePm(parseInt(d.wifeCount) || 0, pmCont, 'Form.');
+        try {
+            const pmList = JSON.parse(d.pmList || '[]');
+            pmList.forEach((v, i) => {
+                const sels = pmCont.querySelectorAll('select');
+                if (sels[i]) sels[i].value = v;
+            });
+        } catch (e) {}
+    }
+}
+</script>
+}

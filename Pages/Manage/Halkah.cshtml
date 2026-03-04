@@ -1,0 +1,93 @@
+@page
+@model Halkah.Pages.Manage.HalkahModel
+@{ ViewData["Title"] = "Halkah"; }
+
+<div class="page-header">
+    <h1 class="page-title">Halkah</h1>
+    <button class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#addModal">
+        <i class="bi bi-plus-lg me-1"></i> Add
+    </button>
+</div>
+
+<div class="content-card">
+    <div class="table-responsive">
+        <table class="table table-bordered">
+            <thead>
+                <tr><th>Name</th><th>Description</th><th>Status</th><th>PIC</th><th></th></tr>
+            </thead>
+            <tbody>
+                @foreach (var item in Model.Items)
+                {
+                    <tr>
+                        <td class="fw-500">@item.Name</td>
+                        <td class="text-muted">@item.Description</td>
+                        <td>
+                            <span class="badge-status @(item.Status == "Active" ? "badge-active" : "badge-inactive")">
+                                @item.Status
+                            </span>
+                        </td>
+                        <td>@item.PIC</td>
+                        <td style="white-space:nowrap">
+                            <button class="btn btn-warning btn-sm"
+                                onclick="setEdit('@item.Id','@Html.Raw((item.Name ?? "").Replace("'","&#39;"))','@Html.Raw((item.Description ?? "").Replace("'","&#39;"))','@item.Status')"
+                                data-bs-toggle="modal" data-bs-target="#editModal">
+                                <i class="bi bi-pencil-fill"></i>
+                            </button>
+                            <form method="post" asp-page-handler="Delete" asp-route-id="@item.Id" style="display:inline">
+                                <button class="btn btn-danger btn-sm" onclick="return confirm('Delete @item.Name?')">
+                                    <i class="bi bi-trash-fill"></i>
+                                </button>
+                            </form>
+                        </td>
+                    </tr>
+                }
+                @if (!Model.Items.Any())
+                {
+                    <tr><td colspan="5" class="text-center text-muted py-4">No records found.</td></tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Add Modal -->
+<div class="modal fade" id="addModal" tabindex="-1">
+    <div class="modal-dialog"><div class="modal-content">
+        <div class="modal-header"><h5>Add Halkah</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+        <form method="post" asp-page-handler="Add">
+            <div class="modal-body">
+                <input asp-for="Form.Name" class="form-control mb-2" placeholder="Name" required />
+                <input asp-for="Form.Description" class="form-control mb-2" placeholder="Description" />
+                <select asp-for="Form.Status" class="form-select mb-2"><option>Active</option><option>Inactive</option></select>
+            </div>
+            <div class="modal-footer"><button type="submit" class="btn btn-primary">Save</button></div>
+        </form>
+    </div></div>
+</div>
+
+<!-- Edit Modal -->
+<div class="modal fade" id="editModal" tabindex="-1">
+    <div class="modal-dialog"><div class="modal-content">
+        <div class="modal-header"><h5>Edit Halkah</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+        <form method="post" asp-page-handler="Update">
+            <div class="modal-body">
+                <input type="hidden" id="eId" name="Form.Id" />
+                <input id="eName" name="Form.Name" class="form-control mb-2" placeholder="Name" required />
+                <input id="eDesc" name="Form.Description" class="form-control mb-2" placeholder="Description" />
+                <select id="eStatus" name="Form.Status" class="form-select mb-2"><option>Active</option><option>Inactive</option></select>
+            </div>
+            <div class="modal-footer"><button type="submit" class="btn btn-warning">Update</button></div>
+        </form>
+    </div></div>
+</div>
+
+@section Scripts {
+<script>
+function setEdit(id, name, desc, status) {
+    document.getElementById('eId').value = id;
+    document.getElementById('eName').value = name;
+    document.getElementById('eDesc').value = desc;
+    document.getElementById('eStatus').value = status;
+}
+</script>
+}

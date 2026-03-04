@@ -1,0 +1,173 @@
+@page
+@model Halkah.Pages.Manage.AzamModel
+@{ ViewData["Title"] = "Azam"; }
+@{
+    var karkunJson = System.Text.Json.JsonSerializer.Serialize(
+        Model.KarkunList.Select(k => new { id = k.Id, name = k.Name, mohalaId = k.MohalaId })
+    );
+}
+
+@if (TempData["ErrorMessage"] is string err)
+{
+    <div class="alert alert-danger alert-dismissible fade show" role="alert">
+        <i class="bi bi-exclamation-triangle me-1"></i><strong>Error:</strong> @err
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+}
+
+<div class="page-header">
+    <h1 class="page-title">Azam</h1>
+    <button class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#addModal">
+        <i class="bi bi-plus-lg me-1"></i> Add
+    </button>
+</div>
+
+<div class="content-card">
+    <div class="filter-bar">
+        <span class="filter-label"><i class="bi bi-funnel me-1"></i>Mohala</span>
+        <select class="form-select form-select-sm" style="max-width:220px"
+            onchange="window.location.href='?FilterMohalaId='+this.value">
+            <option value="">All Mohala</option>
+            @foreach (var m in Model.MohalaList)
+            {
+                <option value="@m.Id" selected="@(m.Id == Model.FilterMohalaId ? "selected" : null)">@m.Name</option>
+            }
+        </select>
+        @if (!string.IsNullOrEmpty(Model.FilterMohalaId))
+        {
+            <a href="?" class="btn btn-sm btn-outline-secondary"><i class="bi bi-x-lg"></i></a>
+        }
+    </div>
+    <div class="table-responsive">
+        <table class="table table-bordered">
+            <thead>
+                <tr><th>Mohala</th><th>Karkun</th><th>Type Keluar</th><th>Group</th><th>Status</th><th>PIC</th><th></th></tr>
+            </thead>
+            <tbody>
+                @foreach (var item in Model.Items)
+                {
+                    <tr>
+                        <td class="text-muted small">@item.MohalaName</td>
+                        <td class="fw-500">@item.KarkunName</td>
+                        <td><span class="badge-status badge-active">@item.TypeOfKeluar</span></td>
+                        <td>@item.GroupId</td>
+                        <td><span class="badge-status @(item.Status == "Active" ? "badge-active" : "badge-inactive")">@item.Status</span></td>
+                        <td>@item.PIC</td>
+                        <td style="white-space:nowrap">
+                            <button class="btn btn-warning btn-sm"
+                                onclick="setEdit('@item.Id','@item.MohalaId','@item.KarkunId','@Html.Raw((item.TypeOfKeluar ?? "").Replace("'","&#39;"))','@Html.Raw((item.GroupId ?? "").Replace("'","&#39;"))','@Html.Raw((item.Remark ?? "").Replace("'","&#39;"))','@item.Status')"
+                                data-bs-toggle="modal" data-bs-target="#editModal">
+                                <i class="bi bi-pencil-fill"></i>
+                            </button>
+                            <form method="post" asp-page-handler="Delete" asp-route-id="@item.Id" style="display:inline">
+                                <input type="hidden" name="FilterMohalaId" value="@Model.FilterMohalaId" />
+                                <button class="btn btn-danger btn-sm" onclick="return confirm('Delete @item.KarkunName?')">
+                                    <i class="bi bi-trash-fill"></i>
+                                </button>
+                            </form>
+                        </td>
+                    </tr>
+                }
+                @if (!Model.Items.Any())
+                {
+                    <tr><td colspan="7" class="text-center text-muted py-4">No records found.</td></tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Add Modal -->
+<div class="modal fade" id="addModal" tabindex="-1">
+    <div class="modal-dialog"><div class="modal-content">
+        <div class="modal-header"><h5>Add Azam</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+        <form method="post" asp-page-handler="Add">
+            <div class="modal-body">
+                <input type="hidden" name="FilterMohalaId" value="@Model.FilterMohalaId" />
+                <select asp-for="Form.MohalaId" class="form-select mb-2"
+                    onchange="filterKarkun(this,'aKarkunId','aMohalaName','aKarkunName','')" required>
+                    <option value="">-- Select Mohala --</option>
+                    @foreach (var m in Model.MohalaList)
+                    { <option value="@m.Id">@m.Name</option> }
+                </select>
+                <input type="hidden" id="aMohalaName" name="Form.MohalaName" />
+                <select id="aKarkunId" name="Form.KarkunId" class="form-select mb-2"
+                    onchange="document.getElementById('aKarkunName').value=this.options[this.selectedIndex]?.text??''" required>
+                    <option value="">-- Select Karkun --</option>
+                </select>
+                <input type="hidden" id="aKarkunName" name="Form.KarkunName" />
+                <select asp-for="Form.TypeOfKeluar" class="form-select mb-2">
+                    <option value="">-- Type Keluar --</option>
+                    <option>3 Hari</option><option>10 Hari</option><option>40 Hari</option>
+                    <option>4 Bulan</option><option>1 Tahun</option><option>Lain-lain</option>
+                </select>
+                <input asp-for="Form.GroupId" class="form-control mb-2" placeholder="Group ID" />
+                <textarea asp-for="Form.Remark" class="form-control mb-2" placeholder="Remark" rows="2"></textarea>
+                <select asp-for="Form.Status" class="form-select mb-2"><option>Active</option><option>Inactive</option></select>
+            </div>
+            <div class="modal-footer"><button type="submit" class="btn btn-primary">Save</button></div>
+        </form>
+    </div></div>
+</div>
+
+<!-- Edit Modal -->
+<div class="modal fade" id="editModal" tabindex="-1">
+    <div class="modal-dialog"><div class="modal-content">
+        <div class="modal-header"><h5>Edit Azam</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+        <form method="post" asp-page-handler="Update">
+            <div class="modal-body">
+                <input type="hidden" name="FilterMohalaId" value="@Model.FilterMohalaId" />
+                <input type="hidden" id="eId" name="Form.Id" />
+                <select id="eMohalaId" name="Form.MohalaId" class="form-select mb-2"
+                    onchange="filterKarkun(this,'eKarkunId','eMohalaName','eKarkunName','')" required>
+                    <option value="">-- Select Mohala --</option>
+                    @foreach (var m in Model.MohalaList)
+                    { <option value="@m.Id">@m.Name</option> }
+                </select>
+                <input type="hidden" id="eMohalaName" name="Form.MohalaName" />
+                <select id="eKarkunId" name="Form.KarkunId" class="form-select mb-2"
+                    onchange="document.getElementById('eKarkunName').value=this.options[this.selectedIndex]?.text??''" required>
+                    <option value="">-- Select Karkun --</option>
+                </select>
+                <input type="hidden" id="eKarkunName" name="Form.KarkunName" />
+                <select id="eTypeKeluar" name="Form.TypeOfKeluar" class="form-select mb-2">
+                    <option value="">-- Type Keluar --</option>
+                    <option>3 Hari</option><option>10 Hari</option><option>40 Hari</option>
+                    <option>4 Bulan</option><option>1 Tahun</option><option>Lain-lain</option>
+                </select>
+                <input id="eGroupId" name="Form.GroupId" class="form-control mb-2" placeholder="Group ID" />
+                <textarea id="eRemark" name="Form.Remark" class="form-control mb-2" placeholder="Remark" rows="2"></textarea>
+                <select id="eStatus" name="Form.Status" class="form-select mb-2"><option>Active</option><option>Inactive</option></select>
+            </div>
+            <div class="modal-footer"><button type="submit" class="btn btn-warning">Update</button></div>
+        </form>
+    </div></div>
+</div>
+
+@section Scripts {
+<script>
+const allKarkun = @Html.Raw(karkunJson);
+
+function filterKarkun(mohalaSelect, karkunSelectId, mohalaNameId, karkunNameId, selectedId) {
+    document.getElementById(mohalaNameId).value = mohalaSelect.options[mohalaSelect.selectedIndex]?.text ?? '';
+    const sel = document.getElementById(karkunSelectId);
+    sel.innerHTML = '<option value="">-- Select Karkun --</option>';
+    allKarkun.filter(k => k.mohalaId === mohalaSelect.value).forEach(k => {
+        sel.add(new Option(k.name, k.id, false, k.id === selectedId));
+    });
+    document.getElementById(karkunNameId).value =
+        sel.options[sel.selectedIndex]?.value ? sel.options[sel.selectedIndex].text : '';
+}
+
+function setEdit(id, mohalaId, karkunId, typeKeluar, groupId, remark, status) {
+    document.getElementById('eId').value = id;
+    const ms = document.getElementById('eMohalaId');
+    ms.value = mohalaId;
+    filterKarkun(ms, 'eKarkunId', 'eMohalaName', 'eKarkunName', karkunId);
+    document.getElementById('eTypeKeluar').value = typeKeluar;
+    document.getElementById('eGroupId').value = groupId;
+    document.getElementById('eRemark').value = remark;
+    document.getElementById('eStatus').value = status;
+}
+</script>
+}

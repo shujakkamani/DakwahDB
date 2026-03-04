@@ -1,0 +1,779 @@
+@page
+@model Halkah.Pages.Manage.AmalModel
+@{ ViewData["Title"] = "Amal"; var isAdmin = Model.IsAdmin; }
+@{
+    var isTypes = Model.ActiveTab == "types";
+
+    var amalTypeJson = System.Text.Json.JsonSerializer.Serialize(
+        Model.AmalTypeList.Select(t => new {
+            id = t.Id, name = t.Name,
+            valueType = t.ValueType,
+            dropdownOptions = t.DropdownOptions ?? ""
+        })
+    );
+
+    var filledDataJson = System.Text.Json.JsonSerializer.Serialize(
+        Model.MohalaFillStatus.ToDictionary(
+            kvp => kvp.Key,
+            kvp => kvp.Value.Select(a => new {
+                id       = a.Id,
+                mohalaId = a.MohalaId,
+                typeId   = a.AmalTypeId,
+                typeName = a.AmalTypeName,
+                weekDate = a.WeekDate.ToString("yyyy-MM-dd"),
+                value    = a.Value ?? "",
+                status   = a.Status ?? "Active",
+                pic      = a.PIC ?? ""
+            }).ToList()
+        )
+    );
+}
+
+@* Hidden delete forms for each item (JS submits these) *@
+@foreach (var item in Model.Items)
+{
+    <form id="del-@item.Id" method="post" asp-page-handler="Delete" asp-route-id="@item.Id" style="display:none">
+        <input type="hidden" name="FilterYear" value="@Model.FilterYear" />
+        <input type="hidden" name="FilterWeek" value="@Model.FilterWeek" />
+        <input type="hidden" name="ActiveTab" value="records" />
+    </form>
+}
+
+@if (TempData["ErrorMessage"] is string err)
+{
+    <div class="alert alert-danger alert-dismissible fade show">
+        <i class="bi bi-exclamation-triangle me-1"></i><strong>Error:</strong> @err
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+}
+
+<div class="page-header">
+    <h1 class="page-title">Amal</h1>
+</div>
+
+<div class="content-card">
+
+    <!-- Tab Navigation -->
+    <ul class="nav nav-tabs px-3 pt-2" role="tablist">
+        <li class="nav-item">
+            <button class="nav-link @(!isTypes ? "active" : "")"
+                data-bs-toggle="tab" data-bs-target="#panel-records" role="tab">
+                <i class="bi bi-calendar-week me-1"></i>Amal Records
+            </button>
+        </li>
+        @if (isAdmin)
+        {
+            <li class="nav-item">
+                <button class="nav-link @(isTypes ? "active" : "")"
+                    data-bs-toggle="tab" data-bs-target="#panel-types" role="tab">
+                    <i class="bi bi-list-check me-1"></i>Amal Type
+                </button>
+            </li>
+        }
+    </ul>
+
+    <div class="tab-content">
+
+        <!-- ═══════════════════════════════════════
+             TAB 1 — Amal Records
+             ═══════════════════════════════════════ -->
+        <div class="tab-pane fade @(!isTypes ? "show active" : "")" id="panel-records" role="tabpanel">
+
+            <div class="filter-bar">
+                <span class="filter-label"><i class="bi bi-calendar3 me-1"></i>Week</span>
+                <select id="filterYear" class="form-select form-select-sm" style="max-width:100px"
+                    onchange="onFilterYearChange()"></select>
+                <select id="filterWeek" class="form-select form-select-sm" style="max-width:140px"
+                    onchange="navigateFilter()"></select>
+                @if (isAdmin)
+                {
+                    <div class="ms-auto">
+                        <button class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#addRecordModal">
+                            <i class="bi bi-plus-lg me-1"></i>Add Record
+                        </button>
+                    </div>
+                }
+            </div>
+
+            <div class="table-responsive">
+                <table class="table table-bordered">
+                    <thead>
+                        <tr><th>Mohala</th><th>Fill Status</th><th style="width:110px"></th></tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var m in Model.MohalaList.OrderBy(m => Model.MohalaFillStatus.ContainsKey(m.Id ?? "") ? 1 : 0))
+                        {
+                            var mId = m.Id ?? "";
+                            var isFilled = Model.MohalaFillStatus.ContainsKey(mId);
+                            var mNameEsc = (m.Name ?? "").Replace("'", "&#39;");
+                            <tr>
+                                <td class="fw-500 align-middle">@m.Name</td>
+                                <td class="align-middle">
+                                    @if (isFilled)
+                                    {
+                                        <span class="badge-status badge-active"><i class="bi bi-check-circle me-1"></i>Filled</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge-status badge-inactive"><i class="bi bi-clock me-1"></i>Not Filled</span>
+                                    }
+                                </td>
+                                <td class="align-middle" style="white-space:nowrap">
+                                    @if (isFilled)
+                                    {
+                                        <button class="btn btn-primary btn-sm"
+                                            onclick="viewMohala('@mId','@Html.Raw(mNameEsc)')">
+                                            <i class="bi bi-eye-fill me-1"></i>View
+                                        </button>
+                                    }
+                                    else
+                                    {
+                                        <button class="btn btn-outline-success btn-sm"
+                                            onclick="openAddForMohala('@mId','@Html.Raw(mNameEsc)')"
+                                            data-bs-toggle="modal" data-bs-target="#addRecordModal">
+                                            <i class="bi bi-plus-lg me-1"></i>Add
+                                        </button>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                        @if (!Model.MohalaList.Any())
+                        {
+                            <tr><td colspan="3" class="text-center text-muted py-4">
+                                <i class="bi bi-inbox me-1"></i>No Mohala found. Please add Mohala first.
+                            </td></tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div><!-- /panel-records -->
+
+
+        <!-- ═══════════════════════════════════════
+             TAB 2 — Amal Type
+             ═══════════════════════════════════════ -->
+        <div class="tab-pane fade @(isTypes ? "show active" : "")" id="panel-types" role="tabpanel">
+
+            <div class="filter-bar" style="justify-content:flex-end">
+                <button class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#addTypeModal">
+                    <i class="bi bi-plus-lg me-1"></i>Add Type
+                </button>
+            </div>
+
+            <div class="table-responsive">
+                <table class="table table-bordered">
+                    <thead>
+                        <tr><th>Name</th><th>Value Type</th><th>Dropdown Options</th><th>Status</th><th></th></tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var t in Model.AmalTypeList)
+                        {
+                            var nameEsc = (t.Name ?? "").Replace("'","&#39;");
+                            var optsEsc = (t.DropdownOptions ?? "").Replace("'","&#39;");
+                            var (vClass, vIcon) = t.ValueType switch {
+                                "Number"   => ("badge bg-success bg-opacity-10 text-success border border-success border-opacity-25", "bi-hash"),
+                                "Text"     => ("badge bg-info bg-opacity-10 text-info border border-info border-opacity-25", "bi-fonts"),
+                                "Remark"   => ("badge bg-secondary bg-opacity-10 text-secondary border border-secondary border-opacity-25", "bi-chat-left-text"),
+                                "Dropdown" => ("badge bg-warning bg-opacity-10 text-warning border border-warning border-opacity-25", "bi-chevron-expand"),
+                                _          => ("badge bg-light text-dark", "bi-question")
+                            };
+                            <tr>
+                                <td class="fw-500">@t.Name</td>
+                                <td>
+                                    <span class="@vClass fw-semibold" style="font-size:.75rem">
+                                        <i class="bi @vIcon me-1"></i>@t.ValueType
+                                    </span>
+                                </td>
+                                <td class="text-muted small">
+                                    @if (t.ValueType == "Dropdown" && !string.IsNullOrEmpty(t.DropdownOptions))
+                                    {
+                                        @foreach (var opt in t.DropdownOptions.Split(',').Select(o => o.Trim()).Where(o => o != ""))
+                                        {
+                                            <span class="badge bg-light text-dark border me-1">@opt</span>
+                                        }
+                                    }
+                                    else { <span class="text-muted">—</span> }
+                                </td>
+                                <td><span class="badge-status @(t.Status == "Active" ? "badge-active" : "badge-inactive")">@t.Status</span></td>
+                                <td style="white-space:nowrap">
+                                    <button class="btn btn-warning btn-sm"
+                                        onclick="setEditType('@t.Id','@Html.Raw(nameEsc)','@t.ValueType','@Html.Raw(optsEsc)','@t.Status')"
+                                        data-bs-toggle="modal" data-bs-target="#editTypeModal">
+                                        <i class="bi bi-pencil-fill"></i>
+                                    </button>
+                                    <form method="post" asp-page-handler="DeleteType" asp-route-id="@t.Id" style="display:inline">
+                                        <input type="hidden" name="FilterYear" value="@Model.FilterYear" />
+                                        <input type="hidden" name="FilterWeek" value="@Model.FilterWeek" />
+                                        <input type="hidden" name="ActiveTab" value="types" />
+                                        <button class="btn btn-danger btn-sm" onclick="return confirm('Delete @t.Name?')">
+                                            <i class="bi bi-trash-fill"></i>
+                                        </button>
+                                    </form>
+                                </td>
+                            </tr>
+                        }
+                        @if (!Model.AmalTypeList.Any())
+                        {
+                            <tr><td colspan="5" class="text-center text-muted py-4">
+                                <i class="bi bi-inbox me-1"></i>No amal types defined yet.
+                            </td></tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div><!-- /panel-types -->
+
+    </div><!-- /tab-content -->
+</div><!-- /content-card -->
+
+
+<!-- ═══════════════════════════════════
+     VIEW RECORDS MODAL
+     ═══════════════════════════════════ -->
+<div class="modal fade" id="viewRecordModal" tabindex="-1">
+    <div class="modal-dialog modal-lg"><div class="modal-content">
+        <div class="modal-header">
+            <h5 id="viewModalTitle"><i class="bi bi-eye me-2"></i>Amal Records</h5>
+            <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body" id="viewModalBody"></div>
+        <div class="modal-footer">
+            <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Close</button>
+        </div>
+    </div></div>
+</div>
+
+
+<!-- ═══════════════════════════════════
+     ADD RECORD MODAL
+     ═══════════════════════════════════ -->
+<div class="modal fade" id="addRecordModal" tabindex="-1">
+    <div class="modal-dialog modal-lg"><div class="modal-content">
+        <div class="modal-header">
+            <h5><i class="bi bi-calendar-plus me-2"></i>Add Weekly Amal</h5>
+            <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <form method="post" asp-page-handler="Add">
+            <div class="modal-body">
+                <input type="hidden" name="FilterYear" value="@Model.FilterYear" />
+                <input type="hidden" name="FilterWeek" value="@Model.FilterWeek" />
+                <input type="hidden" name="ActiveTab" value="records" />
+
+                <!-- Mohala + Year + Week -->
+                <div class="row g-2 mb-3">
+                    <div class="col-12 col-sm-5">
+                        <label class="form-label fw-semibold">Mohala</label>
+                        @if (isAdmin)
+                        {
+                            <select id="addMohalaSelect" asp-for="Form.MohalaId" class="form-select"
+                                onchange="document.getElementById('addMohalaName').value=this.options[this.selectedIndex].text" required>
+                                <option value="">-- Select Mohala --</option>
+                                @foreach (var m in Model.MohalaList)
+                                { <option value="@m.Id">@m.Name</option> }
+                            </select>
+                            <input type="hidden" id="addMohalaName" name="Form.MohalaName" />
+                        }
+                        else
+                        {
+                            <input type="hidden" id="addMohalaSelect" name="Form.MohalaId" value="@Model.UserMohalaId" />
+                            <input type="hidden" id="addMohalaName" name="Form.MohalaName" value="@HttpContext.Session.GetString("MohalaName")" />
+                            <input class="form-control" value="@HttpContext.Session.GetString("MohalaName")" readonly />
+                        }
+                    </div>
+                    <div class="col-6 col-sm-4">
+                        <label class="form-label fw-semibold">Year</label>
+                        <select id="addYear" name="SelectedYear" class="form-select" onchange="buildWeekOptions()" required></select>
+                    </div>
+                    <div class="col-6 col-sm-3">
+                        <label class="form-label fw-semibold">Week</label>
+                        <select id="addWeek" name="SelectedWeek" class="form-select" required></select>
+                    </div>
+                </div>
+
+                <!-- Amal Types Table -->
+                @{
+                    var activeTypes = Model.AmalTypeList.Where(t => t.Status == "Active").ToList();
+                }
+                @if (!activeTypes.Any())
+                {
+                    <div class="alert alert-warning">
+                        <i class="bi bi-exclamation-triangle me-1"></i>
+                        No active Amal Types. Please add types in the <strong>Amal Type</strong> tab first.
+                    </div>
+                }
+                else
+                {
+                    <div class="table-responsive" style="max-height:350px;overflow-y:auto">
+                        <table class="table table-bordered table-sm mb-0 amal-fill-table">
+                            <thead>
+                                <tr>
+                                    <th style="width:45%">Amal Type</th>
+                                    <th>Value</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var t in activeTypes)
+                                {
+                                    <tr>
+                                        <td class="align-middle">
+                                            <span class="fw-500">@t.Name</span>
+                                            <small class="d-block text-muted" style="font-size:.72rem">@t.ValueType</small>
+                                        </td>
+                                        <td class="align-middle">
+                                            @if (t.ValueType == "Number")
+                                            {
+                                                <input type="number" name="AmalValues[@t.Id]" class="form-control form-control-sm" placeholder="0" />
+                                            }
+                                            else if (t.ValueType == "Text")
+                                            {
+                                                <input type="text" name="AmalValues[@t.Id]" class="form-control form-control-sm" placeholder="Enter text" />
+                                            }
+                                            else if (t.ValueType == "Remark")
+                                            {
+                                                <textarea name="AmalValues[@t.Id]" class="form-control form-control-sm" rows="2" placeholder="Write remark..."></textarea>
+                                            }
+                                            else if (t.ValueType == "Dropdown")
+                                            {
+                                                <select name="AmalValues[@t.Id]" class="form-select form-select-sm">
+                                                    <option value="">— Select —</option>
+                                                    @foreach (var opt in (t.DropdownOptions ?? "").Split(',').Select(o => o.Trim()).Where(o => o != ""))
+                                                    {
+                                                        <option value="@opt">@opt</option>
+                                                    }
+                                                </select>
+                                            }
+                                            else
+                                            {
+                                                <input type="text" name="AmalValues[@t.Id]" class="form-control form-control-sm" />
+                                            }
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                    <small class="text-muted d-block mt-1">Leave blank to skip that amal type.</small>
+                }
+
+                <!-- Status -->
+                <div class="mt-2" style="max-width:200px">
+                    <label class="form-label fw-semibold">Status</label>
+                    <select asp-for="Form.Status" class="form-select form-select-sm">
+                        <option>Active</option><option>Inactive</option>
+                    </select>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+                <button type="submit" class="btn btn-primary btn-sm"><i class="bi bi-check-lg me-1"></i>Save Records</button>
+            </div>
+        </form>
+    </div></div>
+</div>
+
+
+<!-- ═══════════════════════════════════
+     EDIT RECORD MODAL
+     ═══════════════════════════════════ -->
+<div class="modal fade" id="editRecordModal" tabindex="-1">
+    <div class="modal-dialog"><div class="modal-content">
+        <div class="modal-header"><h5>Edit Amal Record</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+        <form method="post" asp-page-handler="Update">
+            <div class="modal-body">
+                <input type="hidden" name="FilterYear" value="@Model.FilterYear" />
+                <input type="hidden" name="FilterWeek" value="@Model.FilterWeek" />
+                <input type="hidden" name="ActiveTab" value="records" />
+                <input type="hidden" id="eId" name="Form.Id" />
+
+                <label class="form-label">Mohala</label>
+                <select id="eMohalaId" name="Form.MohalaId" class="form-select mb-3"
+                    onchange="document.getElementById('eMohalaName').value=this.options[this.selectedIndex].text" required>
+                    <option value="">-- Select Mohala --</option>
+                    @foreach (var m in Model.MohalaList)
+                    { <option value="@m.Id">@m.Name</option> }
+                </select>
+                <input type="hidden" id="eMohalaName" name="Form.MohalaName" />
+
+                <label class="form-label">Amal Type</label>
+                <select id="eAmalTypeId" name="Form.AmalTypeId" class="form-select mb-3"
+                    onchange="onTypeChange('e',this)" required>
+                    <option value="">-- Select Amal Type --</option>
+                    @foreach (var t in Model.AmalTypeList.Where(t => t.Status == "Active"))
+                    { <option value="@t.Id">@t.Name</option> }
+                </select>
+                <input type="hidden" id="eAmalTypeName" name="Form.AmalTypeName" />
+
+                <label class="form-label">Week / Date</label>
+                <input id="eWeekDate" name="Form.WeekDate" type="date" class="form-control mb-3" required />
+
+                <label class="form-label" id="eValueLabel">Value</label>
+                <div id="eValueContainer">
+                    <input type="text" name="Form.Value" id="eValue" class="form-control" />
+                </div>
+
+                <div class="mt-3" style="max-width:200px">
+                    <label class="form-label">Status</label>
+                    <select id="eStatus" name="Form.Status" class="form-select"><option>Active</option><option>Inactive</option></select>
+                </div>
+            </div>
+            <div class="modal-footer"><button type="submit" class="btn btn-warning">Update</button></div>
+        </form>
+    </div></div>
+</div>
+
+
+<!-- ═══════════════════════════════════
+     ADD TYPE MODAL
+     ═══════════════════════════════════ -->
+<div class="modal fade" id="addTypeModal" tabindex="-1">
+    <div class="modal-dialog"><div class="modal-content">
+        <div class="modal-header"><h5>Add Amal Type</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+        <form method="post" asp-page-handler="AddType">
+            <div class="modal-body">
+                <input type="hidden" name="FilterYear" value="@Model.FilterYear" />
+                <input type="hidden" name="FilterWeek" value="@Model.FilterWeek" />
+                <input type="hidden" name="ActiveTab" value="types" />
+
+                <label class="form-label">Type Name</label>
+                <input asp-for="TypeForm.Name" class="form-control mb-3" placeholder="e.g. Tasbih Pagi, Quran Tilawat" required />
+
+                <label class="form-label">Value Type</label>
+                <select asp-for="TypeForm.ValueType" id="aVType" class="form-select mb-1"
+                    onchange="toggleDropdownOpts('aOpts',this.value)">
+                    <option value="Number">Number — user enters a number</option>
+                    <option value="Text">Text — user types short text</option>
+                    <option value="Remark">Remark — user writes a longer note</option>
+                    <option value="Dropdown">Dropdown — user selects from options</option>
+                </select>
+                <small class="text-muted d-block mb-3">Choose how users will fill in this amal.</small>
+
+                <div id="aOpts" style="display:none">
+                    <label class="form-label">Dropdown Options <small class="text-muted">(comma separated)</small></label>
+                    <input asp-for="TypeForm.DropdownOptions" class="form-control mb-3" placeholder="e.g. Yes,No,Maybe" />
+                </div>
+
+                <label class="form-label">Status</label>
+                <select asp-for="TypeForm.Status" class="form-select">
+                    <option>Active</option><option>Inactive</option>
+                </select>
+            </div>
+            <div class="modal-footer"><button type="submit" class="btn btn-primary">Save</button></div>
+        </form>
+    </div></div>
+</div>
+
+
+<!-- ═══════════════════════════════════
+     EDIT TYPE MODAL
+     ═══════════════════════════════════ -->
+<div class="modal fade" id="editTypeModal" tabindex="-1">
+    <div class="modal-dialog"><div class="modal-content">
+        <div class="modal-header"><h5>Edit Amal Type</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+        <form method="post" asp-page-handler="UpdateType">
+            <div class="modal-body">
+                <input type="hidden" name="FilterYear" value="@Model.FilterYear" />
+                <input type="hidden" name="FilterWeek" value="@Model.FilterWeek" />
+                <input type="hidden" name="ActiveTab" value="types" />
+                <input type="hidden" id="etId" name="TypeForm.Id" />
+
+                <label class="form-label">Type Name</label>
+                <input id="etName" name="TypeForm.Name" class="form-control mb-3" placeholder="Type Name" required />
+
+                <label class="form-label">Value Type</label>
+                <select id="etVType" name="TypeForm.ValueType" class="form-select mb-1"
+                    onchange="toggleDropdownOpts('etOpts',this.value)">
+                    <option value="Number">Number — user enters a number</option>
+                    <option value="Text">Text — user types short text</option>
+                    <option value="Remark">Remark — user writes a longer note</option>
+                    <option value="Dropdown">Dropdown — user selects from options</option>
+                </select>
+                <small class="text-muted d-block mb-3">Choose how users will fill in this amal.</small>
+
+                <div id="etOpts" style="display:none">
+                    <label class="form-label">Dropdown Options <small class="text-muted">(comma separated)</small></label>
+                    <input id="etDropOpts" name="TypeForm.DropdownOptions" class="form-control mb-3" placeholder="e.g. Yes,No,Maybe" />
+                </div>
+
+                <label class="form-label">Status</label>
+                <select id="etStatus" name="TypeForm.Status" class="form-select">
+                    <option>Active</option><option>Inactive</option>
+                </select>
+            </div>
+            <div class="modal-footer"><button type="submit" class="btn btn-warning">Update</button></div>
+        </form>
+    </div></div>
+</div>
+
+
+@section Scripts {
+<script>
+const amalTypes        = @Html.Raw(amalTypeJson);
+const filledData       = @Html.Raw(filledDataJson);
+const serverFilterYear = @Model.FilterYear;
+const serverFilterWeek = @Model.FilterWeek;
+const isAdmin          = @(isAdmin ? "true" : "false");
+
+/* ══════════════════════════════════════════
+   ISO Week helpers
+   ══════════════════════════════════════════ */
+function isoWeekOfDate(d) {
+    const date   = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
+    const dayNum = date.getUTCDay() || 7;
+    date.setUTCDate(date.getUTCDate() + 4 - dayNum);
+    const yearStart = new Date(Date.UTC(date.getUTCFullYear(), 0, 1));
+    return { week: Math.ceil(((date - yearStart) / 86400000 + 1) / 7), year: date.getUTCFullYear() };
+}
+function isoWeeksInYear(year) {
+    return isoWeekOfDate(new Date(year, 11, 28)).week;
+}
+
+/* ══════════════════════════════════════════
+   FILTER BAR — Year / Week selects
+   ══════════════════════════════════════════ */
+document.addEventListener('DOMContentLoaded', function () {
+    const now = new Date();
+    const { week: todayWeek, year: todayYear } = isoWeekOfDate(now);
+
+    const yearSel = document.getElementById('filterYear');
+    for (let y = todayYear; y >= todayYear - 4; y--) {
+        const opt = document.createElement('option');
+        opt.value = y; opt.textContent = y;
+        if (y === serverFilterYear) opt.selected = true;
+        yearSel.appendChild(opt);
+    }
+    buildFilterWeekOptions(serverFilterYear, serverFilterWeek);
+});
+
+function buildFilterWeekOptions(selYear, selWeek) {
+    const now = new Date();
+    const { week: todayWeek, year: todayYear } = isoWeekOfDate(now);
+    const maxWeek = selYear === todayYear ? todayWeek : isoWeeksInYear(selYear);
+    const weekSel = document.getElementById('filterWeek');
+    weekSel.innerHTML = '';
+    for (let w = maxWeek; w >= 1; w--) {
+        const opt = document.createElement('option');
+        opt.value = w; opt.textContent = `Week ${w}`;
+        if (w === selWeek) opt.selected = true;
+        weekSel.appendChild(opt);
+    }
+}
+
+function onFilterYearChange() {
+    const year = parseInt(document.getElementById('filterYear').value);
+    const now  = new Date();
+    const { week: todayWeek, year: todayYear } = isoWeekOfDate(now);
+    const maxWeek = year === todayYear ? todayWeek : isoWeeksInYear(year);
+    buildFilterWeekOptions(year, maxWeek);
+    navigateFilter();
+}
+
+function navigateFilter() {
+    const year = document.getElementById('filterYear').value;
+    const week = document.getElementById('filterWeek').value;
+    window.location.href = `?FilterYear=${year}&FilterWeek=${week}&ActiveTab=records`;
+}
+
+/* ══════════════════════════════════════════
+   VIEW MODAL
+   ══════════════════════════════════════════ */
+function escHtml(s) {
+    return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+function viewMohala(mohalaId, mohalaName) {
+    const records = filledData[mohalaId] || [];
+    document.getElementById('viewModalTitle').innerHTML =
+        `<i class="bi bi-eye me-2"></i>${escHtml(mohalaName)} &nbsp;<small class="text-muted fw-normal fs-6">Week ${serverFilterWeek}, ${serverFilterYear}</small>`;
+
+    if (!records.length) {
+        document.getElementById('viewModalBody').innerHTML =
+            '<p class="text-center text-muted py-4"><i class="bi bi-inbox me-1"></i>No records found.</p>';
+    } else {
+        const rows = records.map(r => `
+            <tr>
+                <td class="fw-500 align-middle">${escHtml(r.typeName)}</td>
+                <td class="align-middle">${escHtml(r.value)}</td>
+                <td class="align-middle">
+                    <span class="badge-status ${r.status === 'Active' ? 'badge-active' : 'badge-inactive'}">${escHtml(r.status)}</span>
+                </td>
+                <td class="text-muted small align-middle">${escHtml(r.pic)}</td>
+                <td class="align-middle" style="white-space:nowrap">
+                    <button class="btn btn-warning btn-sm"
+                        onclick="editFromView('${r.id}','${r.mohalaId}','${r.typeId}','${r.weekDate}',${JSON.stringify(r.value)},'${r.status}')">
+                        <i class="bi bi-pencil-fill"></i>
+                    </button>
+                    ${isAdmin ? `<button class="btn btn-danger btn-sm" onclick="deleteRecord('${r.id}')"><i class="bi bi-trash-fill"></i></button>` : ''}
+                </td>
+            </tr>
+        `).join('');
+
+        document.getElementById('viewModalBody').innerHTML = `
+            <div class="table-responsive">
+                <table class="table table-bordered table-sm mb-0">
+                    <thead><tr><th>Amal Type</th><th>Value</th><th>Status</th><th>PIC</th><th></th></tr></thead>
+                    <tbody>${rows}</tbody>
+                </table>
+            </div>`;
+    }
+    new bootstrap.Modal(document.getElementById('viewRecordModal')).show();
+}
+
+function deleteRecord(id) {
+    if (!confirm('Delete this record?')) return;
+    document.getElementById('del-' + id).submit();
+}
+
+function editFromView(id, mohalaId, amalTypeId, weekDate, value, status) {
+    bootstrap.Modal.getInstance(document.getElementById('viewRecordModal'))?.hide();
+    setTimeout(() => {
+        setEditRecord(id, mohalaId, amalTypeId, weekDate, value, status);
+        new bootstrap.Modal(document.getElementById('editRecordModal')).show();
+    }, 350);
+}
+
+/* ══════════════════════════════════════════
+   ADD RECORD MODAL — Year / Week selects
+   ══════════════════════════════════════════ */
+function openAddForMohala(mohalaId, mohalaName) {
+    const modal = document.getElementById('addRecordModal');
+    modal.dataset.preMohalaId   = mohalaId;
+    modal.dataset.preMohalaName = mohalaName;
+}
+
+document.getElementById('addRecordModal').addEventListener('show.bs.modal', function () {
+    buildAddYearOptions();
+    const preMohalaId   = this.dataset.preMohalaId || '';
+    const preMohalaName = this.dataset.preMohalaName || '';
+    if (preMohalaId) {
+        const sel = document.getElementById('addMohalaSelect');
+        if (sel) {
+            sel.value = preMohalaId;
+            document.getElementById('addMohalaName').value = preMohalaName;
+        }
+        delete this.dataset.preMohalaId;
+        delete this.dataset.preMohalaName;
+    }
+});
+
+function buildAddYearOptions() {
+    const now = new Date();
+    const { week: todayWeek, year: todayYear } = isoWeekOfDate(now);
+    const preYear = serverFilterYear || todayYear;
+    const preWeek = serverFilterWeek || todayWeek;
+
+    const yearSel = document.getElementById('addYear');
+    yearSel.innerHTML = '';
+    for (let y = todayYear; y >= todayYear - 4; y--) {
+        const opt = document.createElement('option');
+        opt.value = y; opt.textContent = y;
+        if (y === preYear) opt.selected = true;
+        yearSel.appendChild(opt);
+    }
+    buildAddWeekOptions(preYear, preWeek);
+}
+
+function buildWeekOptions() {   /* called from addYear onchange */
+    const selYear = parseInt(document.getElementById('addYear').value);
+    const now = new Date();
+    const { week: todayWeek, year: todayYear } = isoWeekOfDate(now);
+    const maxWeek = selYear === todayYear ? todayWeek : isoWeeksInYear(selYear);
+    buildAddWeekOptions(selYear, maxWeek);
+}
+
+function buildAddWeekOptions(selYear, selWeek) {
+    const now = new Date();
+    const { week: todayWeek, year: todayYear } = isoWeekOfDate(now);
+    const maxWeek = selYear === todayYear ? todayWeek : isoWeeksInYear(selYear);
+    const weekSel = document.getElementById('addWeek');
+    weekSel.innerHTML = '';
+    for (let w = maxWeek; w >= 1; w--) {
+        const opt = document.createElement('option');
+        opt.value = w; opt.textContent = `Week ${w}`;
+        if (w === selWeek) opt.selected = true;
+        weekSel.appendChild(opt);
+    }
+}
+
+/* ══════════════════════════════════════════
+   EDIT RECORD MODAL helpers
+   ══════════════════════════════════════════ */
+function buildValueInput(prefix, valueType, dropdownOptions, currentValue) {
+    const container = document.getElementById(prefix + 'ValueContainer');
+    const labelEl   = document.getElementById(prefix + 'ValueLabel');
+    const inputName = 'Form.Value';
+    const inputId   = prefix + 'Value';
+    let html = '';
+
+    if (valueType === 'Number') {
+        if (labelEl) labelEl.textContent = 'Value (Number)';
+        html = `<input type="number" name="${inputName}" id="${inputId}" class="form-control" placeholder="Enter number" />`;
+    } else if (valueType === 'Text') {
+        if (labelEl) labelEl.textContent = 'Value (Text)';
+        html = `<input type="text" name="${inputName}" id="${inputId}" class="form-control" placeholder="Enter text" />`;
+    } else if (valueType === 'Remark') {
+        if (labelEl) labelEl.textContent = 'Remark';
+        html = `<textarea name="${inputName}" id="${inputId}" class="form-control" rows="3" placeholder="Write remark..."></textarea>`;
+    } else if (valueType === 'Dropdown') {
+        if (labelEl) labelEl.textContent = 'Value (Select)';
+        const opts    = (dropdownOptions || '').split(',').map(o => o.trim()).filter(o => o);
+        const optHtml = opts.map(o => `<option value="${o}">${o}</option>`).join('');
+        html = `<select name="${inputName}" id="${inputId}" class="form-select"><option value="">-- Select --</option>${optHtml}</select>`;
+    } else {
+        html = `<input type="text" name="${inputName}" id="${inputId}" class="form-control" />`;
+    }
+    container.innerHTML = html;
+    if (currentValue) {
+        const el = document.getElementById(inputId);
+        if (el) el.value = currentValue;
+    }
+}
+
+function onTypeChange(prefix, selectEl) {
+    const typeId = selectEl.value;
+    const nameEl = document.getElementById(prefix + 'AmalTypeName');
+    const t      = amalTypes.find(x => x.id === typeId);
+    if (nameEl) nameEl.value = selectEl.options[selectEl.selectedIndex]?.text ?? '';
+    if (t) {
+        buildValueInput(prefix, t.valueType, t.dropdownOptions, '');
+    } else {
+        const c = document.getElementById(prefix + 'ValueContainer');
+        if (c) c.innerHTML = `<input type="text" name="Form.Value" id="${prefix}Value" class="form-control" placeholder="Select an Amal Type first" disabled />`;
+    }
+}
+
+function setEditRecord(id, mohalaId, amalTypeId, weekDate, value, status) {
+    document.getElementById('eId').value = id;
+    const ms = document.getElementById('eMohalaId');
+    ms.value = mohalaId;
+    document.getElementById('eMohalaName').value = ms.options[ms.selectedIndex]?.text ?? '';
+    const ts = document.getElementById('eAmalTypeId');
+    ts.value = amalTypeId;
+    document.getElementById('eAmalTypeName').value = ts.options[ts.selectedIndex]?.text ?? '';
+    document.getElementById('eWeekDate').value = weekDate;
+    document.getElementById('eStatus').value   = status;
+    const t = amalTypes.find(x => x.id === amalTypeId);
+    if (t) {
+        buildValueInput('e', t.valueType, t.dropdownOptions, value);
+    } else {
+        document.getElementById('eValueContainer').innerHTML =
+            `<input type="text" name="Form.Value" id="eValue" class="form-control" value="${escHtml(value)}" />`;
+    }
+}
+
+/* ══════════════════════════════════════════
+   TYPE MODAL helpers
+   ══════════════════════════════════════════ */
+function toggleDropdownOpts(divId, valueType) {
+    document.getElementById(divId).style.display = valueType === 'Dropdown' ? '' : 'none';
+}
+
+function setEditType(id, name, valueType, dropdownOptions, status) {
+    document.getElementById('etId').value       = id;
+    document.getElementById('etName').value     = name;
+    document.getElementById('etVType').value    = valueType;
+    document.getElementById('etStatus').value   = status;
+    toggleDropdownOpts('etOpts', valueType);
+    document.getElementById('etDropOpts').value = dropdownOptions;
+}
+</script>
+}

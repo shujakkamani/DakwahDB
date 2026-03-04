@@ -1,0 +1,321 @@
+@page
+@model LoginModel
+@{
+    ViewData["Title"] = "Login";
+    Layout = null;
+}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Halkah — Login</title>
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
+    <style>
+        *, *::before, *::after { box-sizing: border-box; }
+        body {
+            font-family: 'Outfit', system-ui, sans-serif;
+            margin: 0; min-height: 100vh;
+            display: flex;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        /* ---- Left panel ---- */
+        .login-left {
+            width: 420px;
+            flex-shrink: 0;
+            background: linear-gradient(160deg, #1b4332 0%, #2d6a4f 60%, #40916c 100%);
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            padding: 40px 38px;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .login-left::before {
+            content: '';
+            position: absolute;
+            width: 320px; height: 320px;
+            border-radius: 50%;
+            background: rgba(255,255,255,.04);
+            top: -80px; right: -100px;
+        }
+
+        .login-left::after {
+            content: '';
+            position: absolute;
+            width: 200px; height: 200px;
+            border-radius: 50%;
+            background: rgba(244,196,48,.08);
+            bottom: 60px; left: -60px;
+        }
+
+        .left-brand {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            position: relative;
+            z-index: 1;
+        }
+
+        .left-brand-icon {
+            width: 44px; height: 44px;
+            background: #f4c430;
+            border-radius: 10px;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 22px;
+            box-shadow: 0 4px 12px rgba(244,196,48,.4);
+        }
+
+        .left-brand-name {
+            font-size: 1.4rem;
+            font-weight: 800;
+            color: #fff;
+        }
+
+        .left-brand-sub {
+            font-size: .7rem;
+            color: #95d5b2;
+            text-transform: uppercase;
+            letter-spacing: 1.2px;
+            display: block;
+        }
+
+        .left-hero {
+            position: relative;
+            z-index: 1;
+        }
+
+        .left-hero h2 {
+            font-size: 1.9rem;
+            font-weight: 700;
+            color: #fff;
+            line-height: 1.25;
+            margin-bottom: 12px;
+        }
+
+        .left-hero h2 span {
+            color: #f4c430;
+        }
+
+        .left-hero p {
+            font-size: .9rem;
+            color: #b7e4c7;
+            line-height: 1.6;
+            margin: 0;
+        }
+
+        .left-features {
+            position: relative;
+            z-index: 1;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .feat-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            color: #d8f3dc;
+            font-size: .85rem;
+        }
+
+        .feat-item i {
+            width: 28px; height: 28px;
+            background: rgba(244,196,48,.15);
+            border-radius: 6px;
+            display: flex; align-items: center; justify-content: center;
+            color: #f4c430;
+            font-size: .85rem;
+            flex-shrink: 0;
+        }
+
+        /* ---- Right panel ---- */
+        .login-right {
+            flex: 1;
+            background: #f1f4f2;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 32px 24px;
+        }
+
+        .login-card {
+            background: #fff;
+            border-radius: 14px;
+            box-shadow: 0 4px 6px rgba(0,0,0,.04), 0 12px 40px rgba(0,0,0,.08);
+            padding: 36px 36px 28px;
+            width: 100%;
+            max-width: 380px;
+        }
+
+        .login-card h3 {
+            font-size: 1.35rem;
+            font-weight: 700;
+            color: #182820;
+            margin-bottom: 4px;
+        }
+
+        .login-card .sub {
+            font-size: .85rem;
+            color: #7a9183;
+            margin-bottom: 26px;
+        }
+
+        .form-label {
+            font-size: .82rem;
+            font-weight: 600;
+            color: #4a6351;
+            margin-bottom: 5px;
+            display: block;
+        }
+
+        .form-control {
+            font-family: 'Outfit', sans-serif;
+            font-size: .9rem;
+            border-color: #dce8e0;
+            border-radius: 7px;
+            color: #182820;
+            padding: 9px 13px;
+        }
+
+        .form-control:focus {
+            border-color: #52b788;
+            box-shadow: 0 0 0 3px rgba(82,183,136,.18);
+        }
+
+        .btn-login {
+            background: #2d6a4f;
+            border: none;
+            color: #fff;
+            font-family: 'Outfit', sans-serif;
+            font-weight: 600;
+            font-size: .95rem;
+            border-radius: 7px;
+            padding: 10px;
+            width: 100%;
+            margin-top: 4px;
+            cursor: pointer;
+            transition: all .2s;
+            letter-spacing: .3px;
+        }
+
+        .btn-login:hover {
+            background: #1b4332;
+            box-shadow: 0 4px 14px rgba(27,67,50,.35);
+            transform: translateY(-1px);
+        }
+
+        .alert-custom {
+            border-radius: 7px;
+            font-size: .85rem;
+            border: none;
+            padding: 10px 14px;
+            margin-bottom: 16px;
+        }
+
+        .alert-danger { background: #fff5f5; color: #7d1f1f; border-left: 3px solid #dc3545; }
+        .alert-success { background: #f0faf4; color: #155724; border-left: 3px solid #52b788; }
+        .alert-warning { background: #fffde7; color: #7a5200; border-left: 3px solid #f4c430; }
+        .alert-info { background: #e8f4fd; color: #0c5460; border-left: 3px solid #17a2b8; }
+
+        /* Mobile: stack panels */
+        @@media (max-width: 767px) {
+            body { flex-direction: column; }
+            .login-left {
+                width: 100%;
+                padding: 28px 24px;
+                flex-direction: row;
+                align-items: center;
+                gap: 0;
+            }
+            .left-hero, .left-features { display: none; }
+            .login-right { padding: 24px 16px; }
+            .login-card { padding: 28px 22px 22px; }
+        }
+    </style>
+</head>
+<body>
+
+<!-- Left branding panel -->
+<div class="login-left">
+    <div class="left-brand">
+        <div class="left-brand-icon">☘</div>
+        <div>
+            <div class="left-brand-name">Halkah</div>
+            <span class="left-brand-sub">Dakwah Management</span>
+        </div>
+    </div>
+
+    <div class="left-hero">
+        <h2>Manage Your<br /><span>Dakwah Journey</span><br />With Ease</h2>
+        <p>A complete system to organise Halkah groups, Mohala areas, Karkun members, Amal records and Azam tracking.</p>
+    </div>
+
+    <div class="left-features">
+        <div class="feat-item"><i class="bi bi-diagram-3-fill"></i> Halkah & Mohala management</div>
+        <div class="feat-item"><i class="bi bi-person-fill"></i> Karkun member records</div>
+        <div class="feat-item"><i class="bi bi-heart-fill"></i> Amal & Azam tracking</div>
+        <div class="feat-item"><i class="bi bi-phone-fill"></i> Works on phone & desktop</div>
+    </div>
+</div>
+
+<!-- Right login panel -->
+<div class="login-right">
+    <div class="login-card">
+        <h3>Welcome Back</h3>
+        <p class="sub">Sign in to your account</p>
+
+        @if (!string.IsNullOrEmpty(Model.DbStatus))
+        {
+            var isOk = Model.DbStatus.StartsWith("OK");
+            <div class="alert-custom @(isOk ? "alert-success" : "alert-danger")">
+                <strong><i class="bi bi-database me-1"></i>DB:</strong> @Model.DbStatus
+            </div>
+        }
+
+        @if (!string.IsNullOrEmpty(Model.ErrorMessage))
+        {
+            <div class="alert-custom alert-danger">
+                <i class="bi bi-exclamation-triangle me-1"></i> @Model.ErrorMessage
+            </div>
+        }
+
+        @if (!string.IsNullOrEmpty(Model.DebugHash))
+        {
+            <div class="alert-custom alert-warning">
+                <strong>Hash:</strong> <code style="word-break:break-all;font-size:.8rem">@Model.DebugHash</code>
+            </div>
+        }
+
+        @if (!string.IsNullOrEmpty(Model.DebugDoc))
+        {
+            <div class="alert-custom alert-info">
+                <strong>DB record:</strong> @Model.DebugDoc
+            </div>
+        }
+
+        <form method="post">
+            <div class="mb-3">
+                <label class="form-label">Username</label>
+                <input asp-for="Username" class="form-control" placeholder="Enter username" autocomplete="username" />
+            </div>
+            <div class="mb-3">
+                <label class="form-label">Password</label>
+                <input asp-for="Password" type="password" class="form-control" placeholder="Enter password" autocomplete="current-password" />
+            </div>
+            <button type="submit" class="btn-login">
+                <i class="bi bi-box-arrow-in-right me-1"></i> Sign In
+            </button>
+        </form>
+    </div>
+</div>
+
+</body>
+</html>

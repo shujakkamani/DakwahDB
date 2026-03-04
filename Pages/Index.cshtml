@@ -1,0 +1,49 @@
+@page
+@model IndexModel
+@{ ViewData["Title"] = "Dashboard"; }
+
+<div class="welcome-banner">
+    <div>
+        <p class="welcome-title">Assalamualaikum, @Model.UserName 👋</p>
+        <p class="welcome-sub">Here's an overview of your Dakwah system today.</p>
+    </div>
+    <span class="welcome-role">@Model.Role</span>
+</div>
+
+<div class="stat-grid">
+    <a class="stat-card sc-g" asp-page="/Manage/Halkah">
+        <div class="stat-icon"><i class="bi bi-diagram-3-fill"></i></div>
+        <div class="stat-info">
+            <span class="stat-count">@Model.HalkahCount</span>
+            <span class="stat-label">Halkah</span>
+        </div>
+    </a>
+    <a class="stat-card sc-y" asp-page="/Manage/Mohala">
+        <div class="stat-icon"><i class="bi bi-geo-alt-fill"></i></div>
+        <div class="stat-info">
+            <span class="stat-count">@Model.MohalaCount</span>
+            <span class="stat-label">Mohala</span>
+        </div>
+    </a>
+    <a class="stat-card sc-t" asp-page="/Manage/Karkun">
+        <div class="stat-icon"><i class="bi bi-person-fill"></i></div>
+        <div class="stat-info">
+            <span class="stat-count">@Model.KarkunCount</span>
+            <span class="stat-label">Karkun</span>
+        </div>
+    </a>
+    <a class="stat-card sc-b" asp-page="/Manage/Amal">
+        <div class="stat-icon"><i class="bi bi-heart-fill"></i></div>
+        <div class="stat-info">
+            <span class="stat-count">@Model.AmalCount</span>
+            <span class="stat-label">Amal</span>
+        </div>
+    </a>
+    <a class="stat-card sc-p" asp-page="/Manage/Azam">
+        <div class="stat-icon"><i class="bi bi-send-fill"></i></div>
+        <div class="stat-info">
+            <span class="stat-count">@Model.AzamCount</span>
+            <span class="stat-label">Azam</span>
+        </div>
+    </a>
+</div>

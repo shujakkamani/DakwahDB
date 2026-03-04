@@ -1,0 +1,278 @@
+@page
+@model Halkah.Pages.Manage.ReportModel
+@{ ViewData["Title"] = "Laporan Mingguan"; }
+@{
+    var months = System.Globalization.CultureInfo.InvariantCulture.DateTimeFormat.MonthNames
+        .Take(12).Select((n, i) => (num: i + 1, name: n)).ToList();
+    var halkahName  = Model.SelectedMohala?.HalkahName ?? "—";
+    var mohalaName  = Model.SelectedMohala?.Name       ?? "—";
+    var wCols       = Model.WeeksInMonth.Count;
+}
+
+<!-- ═══ FILTER BAR (hidden on print) ════════════════════════════════ -->
+<div class="no-print">
+    <div class="page-header">
+        <h1 class="page-title">Laporan Mingguan</h1>
+    </div>
+
+    <div class="content-card mb-3">
+        <div class="filter-bar flex-wrap gap-2 py-2">
+            <span class="filter-label"><i class="bi bi-funnel me-1"></i>Filter</span>
+
+            <select class="form-select form-select-sm" style="max-width:220px"
+                onchange="applyFilter('mohala', this.value)">
+                <option value="">— Semua Mohala —</option>
+                @foreach (var m in Model.MohalaList)
+                {
+                    <option value="@m.Id" selected="@(m.Id == Model.FilterMohalaId ? "selected" : null)">@m.Name</option>
+                }
+            </select>
+
+            <select class="form-select form-select-sm" style="max-width:150px"
+                onchange="applyFilter('month', this.value)">
+                @foreach (var (num, name) in months)
+                {
+                    <option value="@num" selected="@(num == Model.FilterMonth ? "selected" : null)">@name</option>
+                }
+            </select>
+
+            <select id="filterYear" class="form-select form-select-sm" style="max-width:100px"
+                onchange="applyFilter('year', this.value)">
+                @for (int y = DateTime.Now.Year; y >= DateTime.Now.Year - 5; y--)
+                {
+                    <option value="@y" selected="@(y == Model.FilterYear ? "selected" : null)">@y</option>
+                }
+            </select>
+
+            <div class="ms-auto d-flex gap-2">
+                <button class="btn btn-outline-secondary btn-sm" onclick="window.print()">
+                    <i class="bi bi-printer me-1"></i>Print / PDF
+                </button>
+                <a href="?handler=Excel&FilterMohalaId=@Model.FilterMohalaId&FilterMonth=@Model.FilterMonth&FilterYear=@Model.FilterYear"
+                   class="btn btn-success btn-sm">
+                    <i class="bi bi-file-earmark-spreadsheet me-1"></i>Export Excel
+                </a>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ═══ REPORT WRAPPER ═══════════════════════════════════════════════ -->
+<div id="report-wrapper" class="report-wrapper">
+
+    <!-- ── HEADER ──────────────────────────────────────────── -->
+    <table class="rpt-table rpt-header-tbl">
+        <tbody>
+            <tr>
+                <td class="rpt-title" colspan="2">LAPORAN MINGGUAN</td>
+                <td class="rpt-label">HALKAH / MOHALAH</td>
+                <td class="rpt-value" colspan="3"><strong>@halkahName / @mohalaName</strong></td>
+            </tr>
+        </tbody>
+    </table>
+
+    <!-- ── TOP SECTION: Personnel / Pengalaman ─────────────── -->
+    <table class="rpt-table rpt-top-tbl">
+        <thead>
+            <tr>
+                <th colspan="2">PENGALAMAN</th>
+                <th>BIL.</th>
+                <th>TUNAI NISAB</th>
+                <th colspan="2">PENGALAMAN</th>
+                <th>BIL.</th>
+                <th colspan="2">TUNAI NISAB</th>
+                <th rowspan="9" class="rpt-right-block">
+                    <div class="fw-bold mb-2">BIL. JOR MASTURAT<br>6 BULANAN</div>
+                    <div class="rpt-empty-cell" contenteditable="true"></div>
+                    <div class="fw-bold mt-3 mb-1">BIL. TAKLIM MINGGUAN MASTURAT</div>
+                    <div class="rpt-empty-cell" contenteditable="true"></div>
+                    <div class="fw-bold mt-3 mb-1">Bil. Mohala</div>
+                    <div class="rpt-db-val">@Model.TotalMohala</div>
+                    <div class="fw-bold mt-2 mb-1">Bil. Penempatan/Taman</div>
+                    <div class="rpt-empty-cell" contenteditable="true"></div>
+                    <div class="fw-bold mt-2 mb-1">Bil. Rumah Orang Islam</div>
+                    <div class="rpt-empty-cell" contenteditable="true"></div>
+                </th>
+            </tr>
+        </thead>
+        <tbody>
+            <!-- Ulamak -->
+            <tr>
+                <td rowspan="3" class="rpt-category">Ulamak</td>
+                <td>1 Thn</td>
+                <td class="rpt-input" contenteditable="true"></td>
+                <td class="rpt-input" contenteditable="true"></td>
+                <td rowspan="3" class="rpt-category">Masturat</td>
+                <td>2B / 40H</td>
+                <td class="rpt-input" contenteditable="true"></td>
+                <td class="rpt-input" contenteditable="true"></td>
+                <td class="rpt-input" contenteditable="true"></td>
+            </tr>
+            <tr>
+                <td>4B</td>
+                <td class="rpt-input" contenteditable="true"></td>
+                <td class="rpt-input" contenteditable="true"></td>
+                <td>10H</td>
+                <td class="rpt-input" contenteditable="true"></td>
+                <td class="rpt-input" contenteditable="true"></td>
+                <td></td>
+            </tr>
+            <tr>
+                <td>40H</td>
+                <td class="rpt-input" contenteditable="true"></td>
+                <td class="rpt-input" contenteditable="true"></td>
+                <td>3H</td>
+                <td class="rpt-input" contenteditable="true"></td>
+                <td class="rpt-input" contenteditable="true"></td>
+                <td></td>
+            </tr>
+            <!-- Rijal -->
+            <tr>
+                <td rowspan="3" class="rpt-category">Rijal</td>
+                <td>4B</td>
+                <td class="rpt-input" contenteditable="true"></td>
+                <td class="rpt-input" contenteditable="true"></td>
+                <td colspan="2" class="fw-bold">Jumlah Masturat</td>
+                <td class="rpt-input" contenteditable="true"></td>
+                <td class="rpt-input" contenteditable="true"></td>
+                <td></td>
+            </tr>
+            <tr>
+                <td>40H</td>
+                <td class="rpt-input" contenteditable="true"></td>
+                <td class="rpt-input" contenteditable="true"></td>
+                <td colspan="2">Bil. Masjid</td>
+                <td class="rpt-input" contenteditable="true"></td>
+                <td colspan="2"></td>
+            </tr>
+            <tr>
+                <td>3H</td>
+                <td class="rpt-input" contenteditable="true"></td>
+                <td></td>
+                <td colspan="2">Bil. Surau</td>
+                <td class="rpt-input" contenteditable="true"></td>
+                <td colspan="2"></td>
+            </tr>
+            <!-- Jumlah -->
+            <tr>
+                <td colspan="2" class="fw-bold">Jumlah Rakan Seusaha</td>
+                <td class="rpt-input" contenteditable="true"></td>
+                <td class="rpt-input" contenteditable="true"></td>
+                <td colspan="2" class="fw-bold">Jumlah Masjid/Surau</td>
+                <td class="rpt-input" contenteditable="true"></td>
+                <td colspan="2"></td>
+            </tr>
+        </tbody>
+    </table>
+
+    <!-- ── BOTTOM SECTION: Pengeluaran Jemaah / Amal ───────── -->
+    <table class="rpt-table rpt-amal-tbl">
+        <thead>
+            <tr>
+                <th rowspan="2" class="rpt-zone-col" style="writing-mode:vertical-rl;transform:rotate(180deg);width:28px">
+                    ZONE / HALKAH / MOHALA KERJA TEMPATAN
+                </th>
+                <th rowspan="2" class="text-center" style="width:32px">No.</th>
+                <th rowspan="2">PENGELUARAN JEMAAH / AMAL</th>
+                <th rowspan="2" class="text-center" style="width:70px">Pencapaian<br>Sebelum</th>
+                <th rowspan="2" class="text-center" style="width:70px">Azaim Jord<br>Halkah</th>
+                <th colspan="@wCols" class="text-center">BULAN : @Model.MonthYearLabel</th>
+                <th rowspan="2" class="text-center" style="width:60px">JUMLAH</th>
+            </tr>
+            <tr>
+                @foreach (var (_, label) in Model.WeeksInMonth)
+                {
+                    <th class="text-center" style="width:60px">@label</th>
+                }
+            </tr>
+        </thead>
+        <tbody>
+            @{ int rowNum = 1; }
+            @foreach (var t in Model.AmalTypeList)
+            {
+                var typeId = t.Id ?? "";
+                var jumlah = Model.GetJumlah(typeId, t.ValueType);
+                <tr>
+                    <td></td>
+                    <td class="text-center">@(rowNum++)</td>
+                    <td>@t.Name</td>
+                    <td class="rpt-input text-center" contenteditable="true"></td>
+                    <td class="rpt-input text-center" contenteditable="true"></td>
+                    @foreach (var (key, _) in Model.WeeksInMonth)
+                    {
+                        var val = Model.AmalData.GetValueOrDefault(typeId)?.GetValueOrDefault(key, "") ?? "";
+                        <td class="text-center @(string.IsNullOrEmpty(val) ? "" : "rpt-has-data")">@val</td>
+                    }
+                    <td class="text-center fw-bold @(string.IsNullOrEmpty(jumlah) ? "" : "rpt-jumlah")">@jumlah</td>
+                </tr>
+            }
+            @if (!Model.AmalTypeList.Any())
+            {
+                <tr>
+                    <td></td>
+                    <td colspan="@(4 + wCols + 1)" class="text-center text-muted py-3">
+                        <i class="bi bi-inbox me-1"></i>No Amal Types defined. Please add them in the Amal page.
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+
+</div><!-- /report-wrapper -->
+
+
+@section Scripts {
+<style>
+/* ── Report base ────────────────────────────────── */
+.report-wrapper        { font-family: Arial, sans-serif; font-size: .82rem; background: #fff; }
+.rpt-table             { width: 100%; border-collapse: collapse; margin-bottom: 0; }
+.rpt-table td,
+.rpt-table th          { border: 1px solid #333; padding: 3px 5px; vertical-align: middle; }
+
+/* Header table */
+.rpt-header-tbl        { border-bottom: none; }
+.rpt-title             { font-size: 1rem; font-weight: 700; text-align: center; padding: 6px; }
+.rpt-label             { font-weight: 600; background: #f0f0f0; text-align: center; }
+.rpt-value             { font-size: .9rem; text-align: center; }
+
+/* Top table */
+.rpt-top-tbl thead th  { background: #d9e8d9; font-size: .78rem; text-align: center; }
+.rpt-category          { font-weight: 600; text-align: center; background: #f7f7f7; }
+.rpt-right-block       { font-size: .78rem; text-align: left; padding: 6px 8px; background: #fafafa; }
+.rpt-db-val            { font-weight: 700; color: #1b4332; font-size: 1rem; }
+
+/* Editable cells (top section) */
+.rpt-input             { min-width: 36px; background: #fffde7; cursor: text; }
+.rpt-input:focus       { outline: 2px solid #f4c430; background: #fff9c4; }
+
+/* Amal table */
+.rpt-amal-tbl thead th { background: #1b4332; color: #fff; font-size: .75rem; text-align: center; }
+.rpt-zone-col          { background: #1b4332; color: #fff; font-size: .7rem; text-align: center; }
+.rpt-has-data          { background: #e8f5e9; font-weight: 600; color: #1b4332; }
+.rpt-jumlah            { background: #fff9c4; color: #7b4800; }
+
+/* Print styles */
+@@media print {
+    .sidebar, .topbar, .no-print, .sidebar-overlay { display: none !important; }
+    .main-wrap { margin: 0 !important; padding: 0 !important; }
+    #report-wrapper { width: 100%; font-size: 7.5pt; }
+    .rpt-table td, .rpt-table th { border: 0.5pt solid #000 !important; padding: 2px 3px; }
+    .rpt-input { background: transparent !important; }
+    .rpt-has-data { background: transparent !important; font-weight: bold; }
+    .rpt-jumlah { background: transparent !important; font-weight: bold; }
+    .rpt-amal-tbl thead th { background: #000 !important; color: #fff !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    @@page { size: A4 landscape; margin: 10mm; }
+}
+</style>
+<script>
+const baseUrl = '@Url.Page("Report")';
+
+function applyFilter(param, val) {
+    const u = new URL(window.location.href);
+    if (param === 'mohala') u.searchParams.set('FilterMohalaId', val);
+    if (param === 'month')  u.searchParams.set('FilterMonth', val);
+    if (param === 'year')   u.searchParams.set('FilterYear', val);
+    window.location.href = u.toString();
+}
+</script>
+}
