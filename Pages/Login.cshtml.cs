@@ -46,9 +46,25 @@ public class LoginModel : PageModel
             return Page();
         }
         HttpContext.Session.SetString("UserName", user.Name);
+        HttpContext.Session.SetString("KarkunId", user.Id ?? "");
         HttpContext.Session.SetString("Role", user.Role);
         HttpContext.Session.SetString("MohalaId", user.MohalaId ?? "");
         HttpContext.Session.SetString("MohalaName", user.MohalaName ?? "");
         return RedirectToPage("/Index");
+    }
+
+    public async Task<IActionResult> OnPostLoginAjaxAsync()
+    {
+        var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(Password))).ToLower();
+        var user = await _db.LoginAsync(Username, hash);
+        if (user == null)
+            return new JsonResult(new { success = false, message = "Invalid username or password." });
+
+        HttpContext.Session.SetString("UserName", user.Name);
+        HttpContext.Session.SetString("KarkunId", user.Id ?? "");
+        HttpContext.Session.SetString("Role", user.Role);
+        HttpContext.Session.SetString("MohalaId", user.MohalaId ?? "");
+        HttpContext.Session.SetString("MohalaName", user.MohalaName ?? "");
+        return new JsonResult(new { success = true });
     }
 }
