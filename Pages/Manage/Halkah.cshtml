@@ -1,12 +1,16 @@
 @page
 @model Halkah.Pages.Manage.HalkahModel
 @{ ViewData["Title"] = "Halkah"; }
+@{ var isAdmin = HttpContext.Session.GetString("Role") == "Admin"; }
 
 <div class="page-header">
     <h1 class="page-title">Halkah</h1>
-    <button class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#addModal">
-        <i class="bi bi-plus-lg me-1"></i> Add
-    </button>
+    @if (isAdmin)
+    {
+        <button class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#addModal">
+            <i class="bi bi-plus-lg me-1"></i> Add
+        </button>
+    }
 </div>
 
 <div class="content-card">
@@ -38,16 +42,19 @@
                         </td>
                         <td>@item.PIC</td>
                         <td style="white-space:nowrap">
-                            <button class="btn btn-warning btn-sm"
-                                onclick="setEdit('@item.Id','@Html.Raw((item.Name ?? "").Replace("'","&#39;"))','@Html.Raw((item.Description ?? "").Replace("'","&#39;"))','@item.Status')"
-                                data-bs-toggle="modal" data-bs-target="#editModal">
-                                <i class="bi bi-pencil-fill"></i>
-                            </button>
-                            <form method="post" asp-page-handler="Delete" asp-route-id="@item.Id" style="display:inline">
-                                <button class="btn btn-danger btn-sm" onclick="return confirm('Delete @item.Name?')">
-                                    <i class="bi bi-trash-fill"></i>
+                            @if (isAdmin)
+                            {
+                                <button class="btn btn-warning btn-sm"
+                                    onclick="setEdit('@item.Id','@Html.Raw((item.Name ?? "").Replace("'","&#39;"))','@Html.Raw((item.Description ?? "").Replace("'","&#39;"))','@item.Status')"
+                                    data-bs-toggle="modal" data-bs-target="#editModal">
+                                    <i class="bi bi-pencil-fill"></i>
                                 </button>
-                            </form>
+                                <form method="post" asp-page-handler="Delete" asp-route-id="@item.Id" style="display:inline">
+                                    <button class="btn btn-danger btn-sm" onclick="return confirm('Delete @item.Name?')">
+                                        <i class="bi bi-trash-fill"></i>
+                                    </button>
+                                </form>
+                            }
                         </td>
                     </tr>
                 }
