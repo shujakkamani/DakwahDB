@@ -62,10 +62,13 @@
             <i class="bi bi-file-earmark-bar-graph-fill"></i> Laporan Mingguan
         </a>
 
-        <div class="nav-label">Account</div>
-        <a class="sidebar-link @Nav("/manage/profile")" asp-page="/Manage/Profile">
-            <i class="bi bi-person-circle"></i> My Profile
-        </a>
+        @if (!string.IsNullOrEmpty(userName))
+        {
+            <div class="nav-label">Account</div>
+            <a class="sidebar-link @Nav("/manage/profile")" asp-page="/Manage/Profile">
+                <i class="bi bi-person-circle"></i> My Profile
+            </a>
+        }
     </nav>
 
     @if (!string.IsNullOrEmpty(userName))
