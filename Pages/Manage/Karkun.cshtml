@@ -18,18 +18,66 @@
 </div>
 
 <div class="content-card">
+    <div class="filter-bar">
+        <span class="filter-label">Filter</span>
+        <input id="fSearch" type="search" class="form-control form-control-sm" style="max-width:200px" placeholder="Search name…" oninput="applyFilter()">
+        @if (isAdmin)
+        {
+            <select id="fHalkah" class="form-select form-select-sm" style="max-width:160px" onchange="applyFilter()">
+                <option value="">All Halkah</option>
+                @foreach (var h in Model.HalkahList)
+                {
+                    <option value="@h.Id">@h.Name</option>
+                }
+            </select>
+            <select id="fMohala" class="form-select form-select-sm" style="max-width:170px" onchange="applyFilter()">
+                <option value="">All Mohala</option>
+                @foreach (var m in Model.MohalaList)
+                {
+                    <option>@m.Name</option>
+                }
+            </select>
+        }
+        <select id="fCategory" class="form-select form-select-sm" style="max-width:140px" onchange="applyFilter()">
+            <option value="">All Category</option>
+            <option>Ulamak</option>
+            <option>Rijal</option>
+        </select>
+        <select id="fPengalaman" class="form-select form-select-sm" style="max-width:120px" onchange="applyFilter()">
+            <option value="">All Pengalaman</option>
+            <option>1T</option>
+            <option>4B</option>
+            <option>40H</option>
+            <option>3H</option>
+        </select>
+        @if (isAdmin)
+        {
+            <select id="fRole" class="form-select form-select-sm" style="max-width:120px" onchange="applyFilter()">
+                <option value="">All Role</option>
+                <option>Admin</option>
+                <option>User</option>
+            </select>
+        }
+        <select id="fStatus" class="form-select form-select-sm" style="max-width:130px" onchange="applyFilter()">
+            <option value="">All Status</option>
+            <option>Active</option>
+            <option>Inactive</option>
+        </select>
+        <span id="rowCount" class="ms-auto badge bg-secondary"></span>
+    </div>
     <div class="table-responsive">
-        <table class="table table-bordered">
+        <table class="table table-bordered" id="tbl">
             <thead>
-                <tr><th>Name</th><th>Category</th><th>Mohala</th><th>Username</th><th>Role</th><th>Phone</th><th>Status</th><th></th></tr>
+                <tr><th>Name</th><th>Category</th><th>Mohala</th><th>Pengalaman</th><th>Username</th><th>Role</th><th>Phone</th><th>Status</th><th></th></tr>
             </thead>
             <tbody>
                 @foreach (var item in Model.Items)
                 {
-                    <tr>
+                    <tr data-hid="@(Model.MohalaList.FirstOrDefault(m => m.Id == item.MohalaId)?.HalkahId ?? "")">
                         <td class="fw-500">@item.Name</td>
                         <td class="text-muted small">@item.Category</td>
                         <td class="text-muted small">@item.MohalaName</td>
+                        <td>@item.Pengalaman</td>
                         <td>@item.Username</td>
                         <td><span class="badge-status @(item.Role == "Admin" ? "badge-active" : "badge-inactive")">@item.Role</span></td>
                         <td>@item.PhoneNo</td>
@@ -84,12 +132,17 @@
                     <div class="col-12">
                         @if (isAdmin)
                         {
-                            <select asp-for="Form.MohalaId" class="form-select" onchange="this.nextElementSibling.value=this.options[this.selectedIndex].text" required>
+                            <select id="aHalkahFilter" class="form-select mb-2" onchange="onAddHalkahChange()">
+                                <option value="">-- Filter by Halkah --</option>
+                                @foreach (var h in Model.HalkahList)
+                                { <option value="@h.Id">@h.Name</option> }
+                            </select>
+                            <select id="aMohalaId" name="Form.MohalaId" class="form-select" onchange="document.getElementById('aMohalaName').value=this.options[this.selectedIndex].text" required>
                                 <option value="">-- Select Mohala --</option>
                                 @foreach (var m in Model.MohalaList)
                                 { <option value="@m.Id">@m.Name</option> }
                             </select>
-                            <input name="Form.MohalaName" class="form-control mt-2" placeholder="Mohala Name (auto)" readonly />
+                            <input id="aMohalaName" name="Form.MohalaName" class="form-control mt-2" placeholder="Mohala Name (auto)" readonly />
                         }
                         else
                         {
@@ -179,6 +232,11 @@
                 <input type="hidden" id="eId" name="Form.Id" />
                 <div class="row g-2">
                     <div class="col-12">
+                        <select id="eHalkahFilter" class="form-select mb-2" onchange="onEditHalkahChange()">
+                            <option value="">-- Filter by Halkah --</option>
+                            @foreach (var h in Model.HalkahList)
+                            { <option value="@h.Id">@h.Name</option> }
+                        </select>
                         <select id="eMohalaId" name="Form.MohalaId" class="form-select"
                             onchange="document.getElementById('eMohalaName').value=this.options[this.selectedIndex].text" required>
                             <option value="">-- Select Mohala --</option>
@@ -191,9 +249,6 @@
                     <div class="col-md-4"><input id="eAge" name="Form.Age" type="number" class="form-control" placeholder="Age" /></div>
                     <div class="col-md-6"><input id="ePhone" name="Form.PhoneNo" class="form-control" placeholder="Phone No" /></div>
                     <div class="col-md-6"><input id="eAddr" name="Form.Address" class="form-control" placeholder="Address" /></div>
-                    <div class="col-md-6"><input id="eUser" name="Form.Username" class="form-control" placeholder="Username" /></div>
-                    <div class="col-md-6"><input name="PlainPassword" type="password" class="form-control" placeholder="New Password (leave blank)" /></div>
-                    <input type="hidden" id="eHash" name="Form.PasswordHash" />
                     <div class="col-md-6"><select id="eRole" name="Form.Role" class="form-select"><option>User</option><option>Admin</option></select></div>
                     <div class="col-md-6"><select id="eStatus" name="Form.Status" class="form-select"><option>Active</option><option>Inactive</option></select></div>
 
@@ -244,7 +299,16 @@
                     </div>
                 </div>
             </div>
-            <div class="modal-footer"><button type="submit" class="btn btn-warning">Update</button></div>
+            <div class="modal-footer">
+                <form method="post" asp-page-handler="ResetPassword" style="margin:0">
+                    <input type="hidden" id="eResetId" name="id" />
+                    <button type="submit" class="btn btn-outline-secondary btn-sm"
+                        onclick="return confirm('Reset password to abcd1234?')">
+                        <i class="bi bi-arrow-counterclockwise me-1"></i>Reset Password
+                    </button>
+                </form>
+                <button type="submit" class="btn btn-warning">Update</button>
+            </div>
         </form>
     </div></div>
 </div>
@@ -252,6 +316,34 @@
 
 @section Scripts {
 <script>
+const allMohalaData = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(
+    Model.MohalaList.Select(m => new { id = m.Id, halkahId = m.HalkahId, name = m.Name })));
+const userHalkahId = '@Model.UserHalkahId';
+
+function filterMohalaOpts(halkahId, mohalaSelId) {
+    const sel = document.getElementById(mohalaSelId);
+    const prev = sel.value;
+    const filtered = halkahId ? allMohalaData.filter(m => m.halkahId === halkahId) : allMohalaData;
+    sel.innerHTML = '<option value="">-- Select Mohala --</option>';
+    filtered.forEach(m => {
+        const opt = document.createElement('option');
+        opt.value = m.id;
+        opt.textContent = m.name;
+        sel.appendChild(opt);
+    });
+    if (filtered.some(m => m.id === prev)) sel.value = prev;
+}
+
+function onAddHalkahChange() {
+    filterMohalaOpts(document.getElementById('aHalkahFilter').value, 'aMohalaId');
+    document.getElementById('aMohalaName').value = '';
+}
+
+function onEditHalkahChange() {
+    filterMohalaOpts(document.getElementById('eHalkahFilter').value, 'eMohalaId');
+    document.getElementById('eMohalaName').value = '';
+}
+
 const pengalamanByCategory = {
     'Ulamak': ['1T', '4B', '40H'],
     'Rijal':  ['4B', '40H', '3H']
@@ -297,7 +389,13 @@ function buildWifePm(count, container, formPrefix) {
 function setEdit(btn) {
     const d = btn.dataset;
 
-    document.getElementById('eId').value = d.id;
+    document.getElementById('eId').value      = d.id;
+    document.getElementById('eResetId').value = d.id;
+
+    // Pre-filter Mohala by Halkah, then restore Mohala selection
+    const eHF = document.getElementById('eHalkahFilter');
+    eHF.value = btn.closest('tr')?.dataset.hid ?? '';
+    filterMohalaOpts(eHF.value, 'eMohalaId');
 
     const mohSel = document.getElementById('eMohalaId');
     mohSel.value = d.mohalaId;
@@ -307,7 +405,6 @@ function setEdit(btn) {
     document.getElementById('eAge').value     = d.age;
     document.getElementById('ePhone').value   = d.phone;
     document.getElementById('eAddr').value    = d.addr;
-    document.getElementById('eUser').value    = d.username;
     document.getElementById('eRole').value    = d.role;
     document.getElementById('eStatus').value  = d.status;
 
@@ -339,5 +436,45 @@ function setEdit(btn) {
         } catch (e) {}
     }
 }
+
+function applyFilter() {
+    const search     = document.getElementById('fSearch').value.toLowerCase();
+    const halkah     = document.getElementById('fHalkah')?.value ?? '';
+    const mohala     = document.getElementById('fMohala')?.value.toLowerCase() ?? '';
+    const category   = document.getElementById('fCategory').value.toLowerCase();
+    const pengalaman = document.getElementById('fPengalaman').value.toLowerCase();
+    const role       = document.getElementById('fRole')?.value.toLowerCase() ?? '';
+    const status     = document.getElementById('fStatus').value.toLowerCase();
+    const rows = document.querySelectorAll('#tbl tbody tr');
+    let visible = 0, total = 0;
+    rows.forEach(row => {
+        if (row.cells.length <= 1) return;
+        total++;
+        const rowName       = row.cells[0]?.textContent.toLowerCase() ?? '';
+        const rowCategory   = row.cells[1]?.textContent.trim().toLowerCase() ?? '';
+        const rowMohala     = row.cells[2]?.textContent.trim().toLowerCase() ?? '';
+        const rowPengalaman = row.cells[3]?.textContent.trim().toLowerCase() ?? '';
+        const rowHalkahId   = row.dataset.hid ?? '';
+        const rowRole       = row.cells[5]?.textContent.trim().toLowerCase() ?? '';
+        const rowStatus     = row.cells[7]?.textContent.trim().toLowerCase() ?? '';
+        const show = (!search     || rowName.includes(search))
+                  && (!halkah     || rowHalkahId   === halkah)
+                  && (!mohala     || rowMohala     === mohala)
+                  && (!category   || rowCategory   === category)
+                  && (!pengalaman || rowPengalaman === pengalaman)
+                  && (!role       || rowRole       === role)
+                  && (!status     || rowStatus     === status);
+        row.style.display = show ? '' : 'none';
+        if (show) visible++;
+    });
+    document.getElementById('rowCount').textContent =
+        visible === total ? `${total} record${total !== 1 ? 's' : ''}` : `${visible} / ${total}`;
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+    const fHalkah = document.getElementById('fHalkah');
+    if (fHalkah && userHalkahId) fHalkah.value = userHalkahId;
+    applyFilter();
+});
 </script>
 }

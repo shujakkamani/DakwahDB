@@ -10,6 +10,7 @@ public class MohalaModel : PageModel
     private readonly MongoDbService _db;
     public List<Mohala> Items { get; set; } = new();
     public List<HalkahGroup> HalkahList { get; set; } = new();
+    public string UserHalkahId { get; set; } = "";
     [BindProperty] public Mohala Form { get; set; } = new();
 
     public MohalaModel(MongoDbService db) => _db = db;
@@ -22,6 +23,8 @@ public class MohalaModel : PageModel
             return RedirectToPage("/Manage/Karkun");
         Items = await _db.GetAllMohalaAsync();
         HalkahList = await _db.GetAllHalkahAsync();
+        var userMohalaId = HttpContext.Session.GetString("MohalaId") ?? "";
+        UserHalkahId = Items.FirstOrDefault(m => m.Id == userMohalaId)?.HalkahId ?? "";
         return Page();
     }
 

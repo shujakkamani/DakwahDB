@@ -13,6 +13,8 @@ public class AmalModel : PageModel
     public List<Mohala> MohalaList { get; set; } = new();
     public List<AmalType> AmalTypeList { get; set; } = new();
     public Dictionary<string, List<Amal>> MohalaFillStatus { get; set; } = new();
+    public Dictionary<string, List<Amal>> PrevMohalaFillStatus { get; set; } = new();
+    public HashSet<string> FilledCombinations { get; set; } = new(); // "mohalaId_year_week"
 
     [BindProperty] public Amal Form { get; set; } = new();
     [BindProperty] public AmalType TypeForm { get; set; } = new();
@@ -20,6 +22,7 @@ public class AmalModel : PageModel
     [BindProperty(SupportsGet = true)] public int FilterWeek { get; set; }
     [BindProperty(SupportsGet = true)] public string ActiveTab { get; set; } = "records";
     [TempData] public string? ErrorMessage { get; set; }
+    [TempData] public string? SuccessMessage { get; set; }
 
     // Batch-add fields
     [BindProperty] public int SelectedYear { get; set; }
@@ -28,6 +31,9 @@ public class AmalModel : PageModel
 
     public bool IsAdmin { get; set; } = false;
     public string UserMohalaId { get; set; } = "";
+    public string UserHalkahId { get; set; } = "";
+    public List<HalkahGroup> HalkahList { get; set; } = new();
+    [BindProperty(SupportsGet = true)] public string FilterHalkahId { get; set; } = "";
 
     public AmalModel(MongoDbService db) => _db = db;
 
@@ -48,16 +54,38 @@ public class AmalModel : PageModel
 
             var allMohala = await _db.GetAllMohalaAsync();
             AmalTypeList = await _db.GetAllAmalTypeAsync();
+            HalkahList = await _db.GetAllHalkahAsync();
 
-            // User sees only their Mohala
-            MohalaList = IsAdmin
+            // Derive the user's Halkah from their Mohala
+            var userMohala = allMohala.FirstOrDefault(m => m.Id == UserMohalaId);
+            UserHalkahId = userMohala?.HalkahId ?? "";
+
+            // Non-admin is always locked to their own Halkah
+            if (!IsAdmin)
+            {
+                FilterHalkahId = UserHalkahId;
+            }
+            else if (!Request.Query.ContainsKey("FilterHalkahId"))
+            {
+                // Admin first visit — default to their own Halkah
+                FilterHalkahId = UserHalkahId;
+            }
+            // Admin explicitly chose a value (empty = All Halkah) — respect it
+
+            // Filter Mohala by selected Halkah (if any)
+            var filteredMohala = string.IsNullOrEmpty(FilterHalkahId)
                 ? allMohala
-                : allMohala.Where(m => m.Id == UserMohalaId).ToList();
+                : allMohala.Where(m => m.HalkahId == FilterHalkahId).ToList();
+
+            // User sees only their own Mohala; Admin sees all in the selected Halkah
+            MohalaList = IsAdmin
+                ? filteredMohala
+                : filteredMohala.Where(m => m.Id == UserMohalaId).ToList();
 
             var allItems = await _db.GetAllAmalAsync();
             Items = allItems.Where(a =>
-                ISOWeek.GetYear(a.WeekDate.ToLocalTime())       == FilterYear &&
-                ISOWeek.GetWeekOfYear(a.WeekDate.ToLocalTime()) == FilterWeek
+                ISOWeek.GetYear(DateTime.SpecifyKind(a.WeekDate, DateTimeKind.Utc))       == FilterYear &&
+                ISOWeek.GetWeekOfYear(DateTime.SpecifyKind(a.WeekDate, DateTimeKind.Utc)) == FilterWeek
             ).ToList();
 
             // Filter fill-status view to user's mohala for non-admin
@@ -65,6 +93,23 @@ public class AmalModel : PageModel
                 Items = Items.Where(a => a.MohalaId == UserMohalaId).ToList();
 
             MohalaFillStatus = Items
+                .GroupBy(a => a.MohalaId)
+                .ToDictionary(g => g.Key, g => g.ToList());
+
+            FilledCombinations = new HashSet<string>(allItems.Select(a => {
+                var d = DateTime.SpecifyKind(a.WeekDate, DateTimeKind.Utc);
+                return $"{a.MohalaId}_{ISOWeek.GetYear(d)}_{ISOWeek.GetWeekOfYear(d)}";
+            }));
+
+            // Previous week records for reference
+            int prevYear = FilterYear, prevWeek = FilterWeek - 1;
+            if (prevWeek < 1) { prevYear--; prevWeek = ISOWeek.GetWeeksInYear(prevYear); }
+            var prevItems = allItems.Where(a =>
+                ISOWeek.GetYear(DateTime.SpecifyKind(a.WeekDate, DateTimeKind.Utc))       == prevYear &&
+                ISOWeek.GetWeekOfYear(DateTime.SpecifyKind(a.WeekDate, DateTimeKind.Utc)) == prevWeek
+            ).ToList();
+            if (!IsAdmin) prevItems = prevItems.Where(a => a.MohalaId == UserMohalaId).ToList();
+            PrevMohalaFillStatus = prevItems
                 .GroupBy(a => a.MohalaId)
                 .ToDictionary(g => g.Key, g => g.ToList());
         }
@@ -78,6 +123,15 @@ public class AmalModel : PageModel
         var role = HttpContext.Session.GetString("Role") ?? "";
         var mohalaId = HttpContext.Session.GetString("MohalaId") ?? "";
 
+        // Fallback: if JS selects failed to submit, use the filter values from hidden inputs
+        if (SelectedYear == 0) SelectedYear = FilterYear;
+        if (SelectedWeek == 0) SelectedWeek = FilterWeek;
+
+        // Final fallback to current week
+        var now = DateTime.UtcNow;
+        if (SelectedYear == 0) SelectedYear = ISOWeek.GetYear(now);
+        if (SelectedWeek == 0) SelectedWeek = ISOWeek.GetWeekOfYear(now);
+
         try
         {
             // Non-admin can only add to their own Mohala
@@ -87,10 +141,17 @@ public class AmalModel : PageModel
                 Form.MohalaName = HttpContext.Session.GetString("MohalaName") ?? "";
             }
 
+            if (string.IsNullOrEmpty(Form.MohalaId))
+            {
+                ErrorMessage = "Please select a Mohala before saving.";
+                return RedirectToPage(new { FilterYear = SelectedYear, FilterWeek = SelectedWeek, FilterHalkahId, ActiveTab = "records" });
+            }
+
             var weekDate = DateTime.SpecifyKind(
                 ISOWeek.ToDateTime(SelectedYear, SelectedWeek, DayOfWeek.Monday),
                 DateTimeKind.Utc);
             var allTypes = await _db.GetAllAmalTypeAsync();
+            int saved = 0;
             foreach (var (typeId, value) in AmalValues)
             {
                 if (string.IsNullOrWhiteSpace(value)) continue;
@@ -104,14 +165,20 @@ public class AmalModel : PageModel
                     AmalTypeName = type.Name,
                     WeekDate     = weekDate,
                     Value        = value,
-                    Status       = Form.Status,
+                    Status       = "Active",
                     PIC          = HttpContext.Session.GetString("UserName") ?? "",
                     CreateDate   = DateTime.UtcNow
                 });
+                saved++;
             }
+
+            if (saved == 0)
+                ErrorMessage = "Nothing saved — all values were blank. Please fill in at least one value.";
+            else
+                SuccessMessage = $"{saved} amal record(s) saved for Week {SelectedWeek}, {SelectedYear}.";
         }
-        catch (Exception ex) { ErrorMessage = ex.Message; }
-        return RedirectToPage(new { FilterYear = SelectedYear, FilterWeek = SelectedWeek, ActiveTab = "records" });
+        catch (Exception ex) { ErrorMessage = $"Error: {ex.Message}"; }
+        return RedirectToPage(new { FilterYear = SelectedYear, FilterWeek = SelectedWeek, FilterHalkahId, ActiveTab = "records" });
     }
 
     public async Task<IActionResult> OnPostUpdateAsync()
@@ -125,13 +192,13 @@ public class AmalModel : PageModel
             if (role != "Admin" && Form.MohalaId != mohalaId)
             {
                 ErrorMessage = "Access denied.";
-                return RedirectToPage(new { FilterYear, FilterWeek, ActiveTab = "records" });
+                return RedirectToPage(new { FilterYear, FilterWeek, FilterHalkahId, ActiveTab = "records" });
             }
             Form.PIC = HttpContext.Session.GetString("UserName") ?? "";
             await _db.UpdateAmalAsync(Form);
         }
         catch (Exception ex) { ErrorMessage = ex.Message; }
-        return RedirectToPage(new { FilterYear, FilterWeek, ActiveTab = "records" });
+        return RedirectToPage(new { FilterYear, FilterWeek, FilterHalkahId, ActiveTab = "records" });
     }
 
     public async Task<IActionResult> OnPostDeleteAsync(string id)
@@ -139,11 +206,11 @@ public class AmalModel : PageModel
         if (HttpContext.Session.GetString("Role") != "Admin")
         {
             ErrorMessage = "Access denied.";
-            return RedirectToPage(new { FilterYear, FilterWeek, ActiveTab = "records" });
+            return RedirectToPage(new { FilterYear, FilterWeek, FilterHalkahId, ActiveTab = "records" });
         }
         try { await _db.DeleteAmalAsync(id); }
         catch (Exception ex) { ErrorMessage = ex.Message; }
-        return RedirectToPage(new { FilterYear, FilterWeek, ActiveTab = "records" });
+        return RedirectToPage(new { FilterYear, FilterWeek, FilterHalkahId, ActiveTab = "records" });
     }
 
     // ── AmalType handlers (Admin only) ────────────────────────────
@@ -152,7 +219,7 @@ public class AmalModel : PageModel
         if (HttpContext.Session.GetString("Role") != "Admin")
         {
             ErrorMessage = "Access denied.";
-            return RedirectToPage(new { FilterYear, FilterWeek, ActiveTab = "records" });
+            return RedirectToPage(new { FilterYear, FilterWeek, FilterHalkahId, ActiveTab = "records" });
         }
         try
         {
@@ -160,7 +227,7 @@ public class AmalModel : PageModel
             await _db.AddAmalTypeAsync(TypeForm);
         }
         catch (Exception ex) { ErrorMessage = ex.Message; }
-        return RedirectToPage(new { FilterYear, FilterWeek, ActiveTab = "types" });
+        return RedirectToPage(new { FilterYear, FilterWeek, FilterHalkahId, ActiveTab = "types" });
     }
 
     public async Task<IActionResult> OnPostUpdateTypeAsync()
@@ -168,11 +235,11 @@ public class AmalModel : PageModel
         if (HttpContext.Session.GetString("Role") != "Admin")
         {
             ErrorMessage = "Access denied.";
-            return RedirectToPage(new { FilterYear, FilterWeek, ActiveTab = "records" });
+            return RedirectToPage(new { FilterYear, FilterWeek, FilterHalkahId, ActiveTab = "records" });
         }
         try { await _db.UpdateAmalTypeAsync(TypeForm); }
         catch (Exception ex) { ErrorMessage = ex.Message; }
-        return RedirectToPage(new { FilterYear, FilterWeek, ActiveTab = "types" });
+        return RedirectToPage(new { FilterYear, FilterWeek, FilterHalkahId, ActiveTab = "types" });
     }
 
     public async Task<IActionResult> OnPostDeleteTypeAsync(string id)
@@ -180,10 +247,10 @@ public class AmalModel : PageModel
         if (HttpContext.Session.GetString("Role") != "Admin")
         {
             ErrorMessage = "Access denied.";
-            return RedirectToPage(new { FilterYear, FilterWeek, ActiveTab = "records" });
+            return RedirectToPage(new { FilterYear, FilterWeek, FilterHalkahId, ActiveTab = "records" });
         }
         try { await _db.DeleteAmalTypeAsync(id); }
         catch (Exception ex) { ErrorMessage = ex.Message; }
-        return RedirectToPage(new { FilterYear, FilterWeek, ActiveTab = "types" });
+        return RedirectToPage(new { FilterYear, FilterWeek, FilterHalkahId, ActiveTab = "types" });
     }
 }

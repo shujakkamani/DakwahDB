@@ -10,15 +10,37 @@
 </div>
 
 <div class="content-card">
+    <div class="filter-bar">
+        <span class="filter-label">Filter</span>
+        <input id="fSearch" type="search" class="form-control form-control-sm" style="max-width:200px" placeholder="Search name…" oninput="applyFilter()">
+        <select id="fHalkah" class="form-select form-select-sm" style="max-width:160px" onchange="applyFilter()">
+            <option value="">All Halkah</option>
+            @foreach (var h in Model.HalkahList)
+            {
+                <option value="@h.Id">@h.Name</option>
+            }
+        </select>
+        <select id="fType" class="form-select form-select-sm" style="max-width:130px" onchange="applyFilter()">
+            <option value="">All Type</option>
+            <option>Masjid</option>
+            <option>Surau</option>
+        </select>
+        <select id="fStatus" class="form-select form-select-sm" style="max-width:130px" onchange="applyFilter()">
+            <option value="">All Status</option>
+            <option>Active</option>
+            <option>Inactive</option>
+        </select>
+        <span id="rowCount" class="ms-auto badge bg-secondary"></span>
+    </div>
     <div class="table-responsive">
-        <table class="table table-bordered">
+        <table class="table table-bordered" id="tbl">
             <thead>
                 <tr><th>Halkah</th><th>Name</th><th>Type</th><th>Status</th><th>PIC</th><th></th></tr>
             </thead>
             <tbody>
                 @foreach (var item in Model.Items)
                 {
-                    <tr>
+                    <tr data-hid="@item.HalkahId">
                         <td class="text-muted small">@item.HalkahName</td>
                         <td class="fw-500">@item.Name</td>
                         <td>@item.Type</td>
@@ -104,5 +126,37 @@ function setEdit(id, halkahId, halkahName, name, desc, type, status) {
     document.getElementById('eType').value = type;
     document.getElementById('eStatus').value = status;
 }
+
+const userHalkahId = '@Model.UserHalkahId';
+
+function applyFilter() {
+    const search = document.getElementById('fSearch').value.toLowerCase();
+    const halkah = document.getElementById('fHalkah').value;
+    const type   = document.getElementById('fType').value.toLowerCase();
+    const status = document.getElementById('fStatus').value.toLowerCase();
+    const rows = document.querySelectorAll('#tbl tbody tr');
+    let visible = 0, total = 0;
+    rows.forEach(row => {
+        if (row.cells.length <= 1) return;
+        total++;
+        const rowHalkahId = row.dataset.hid ?? '';
+        const rowName     = row.cells[1]?.textContent.toLowerCase() ?? '';
+        const rowType     = row.cells[2]?.textContent.trim().toLowerCase() ?? '';
+        const rowStatus   = row.cells[3]?.textContent.trim().toLowerCase() ?? '';
+        const show = (!search || rowName.includes(search))
+                  && (!halkah || rowHalkahId === halkah)
+                  && (!type   || rowType     === type)
+                  && (!status || rowStatus   === status);
+        row.style.display = show ? '' : 'none';
+        if (show) visible++;
+    });
+    document.getElementById('rowCount').textContent =
+        visible === total ? `${total} record${total !== 1 ? 's' : ''}` : `${visible} / ${total}`;
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+    if (userHalkahId) document.getElementById('fHalkah').value = userHalkahId;
+    applyFilter();
+});
 </script>
 }

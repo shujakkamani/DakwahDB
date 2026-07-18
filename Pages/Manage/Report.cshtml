@@ -4,8 +4,8 @@
 @{
     var months = System.Globalization.CultureInfo.InvariantCulture.DateTimeFormat.MonthNames
         .Take(12).Select((n, i) => (num: i + 1, name: n)).ToList();
-    var halkahName  = Model.SelectedMohala?.HalkahName ?? "—";
-    var mohalaName  = Model.SelectedMohala?.Name       ?? "—";
+    var halkahName  = Model.SelectedHalkahName;
+    var mohalaName  = Model.SelectedMohalaName;
     var wCols       = Model.WeeksInMonth.Count;
 }
 
@@ -19,7 +19,16 @@
         <div class="filter-bar flex-wrap gap-2 py-2">
             <span class="filter-label"><i class="bi bi-funnel me-1"></i>Filter</span>
 
-            <select class="form-select form-select-sm" style="max-width:220px"
+            <select class="form-select form-select-sm" style="max-width:200px"
+                onchange="applyHalkahFilter(this.value)">
+                <option value="">— Semua Halkah —</option>
+                @foreach (var h in Model.HalkahList)
+                {
+                    <option value="@h.Id" selected="@(h.Id == Model.FilterHalkahId ? "selected" : null)">@h.Name</option>
+                }
+            </select>
+
+            <select class="form-select form-select-sm" style="max-width:200px"
                 onchange="applyFilter('mohala', this.value)">
                 <option value="">— Semua Mohala —</option>
                 @foreach (var m in Model.MohalaList)
@@ -48,7 +57,7 @@
                 <button class="btn btn-outline-secondary btn-sm" onclick="window.print()">
                     <i class="bi bi-printer me-1"></i>Print / PDF
                 </button>
-                <a href="?handler=Excel&FilterMohalaId=@Model.FilterMohalaId&FilterMonth=@Model.FilterMonth&FilterYear=@Model.FilterYear"
+                <a href="?handler=Excel&FilterHalkahId=@Model.FilterHalkahId&FilterMohalaId=@Model.FilterMohalaId&FilterMonth=@Model.FilterMonth&FilterYear=@Model.FilterYear"
                    class="btn btn-success btn-sm">
                     <i class="bi bi-file-earmark-spreadsheet me-1"></i>Export Excel
                 </a>
@@ -79,20 +88,12 @@
                 <th>BIL.</th>
                 <th>TUNAI NISAB</th>
                 <th colspan="2">PENGALAMAN</th>
-                <th>BIL.</th>
+                <th colspan="2">BIL.</th>
                 <th colspan="2">TUNAI NISAB</th>
-                <th rowspan="9" class="rpt-right-block">
+                <td  class="rpt-right-block">
                     <div class="fw-bold mb-2">BIL. JOR MASTURAT<br>6 BULANAN</div>
-                    <div class="rpt-empty-cell" contenteditable="true"></div>
-                    <div class="fw-bold mt-3 mb-1">BIL. TAKLIM MINGGUAN MASTURAT</div>
-                    <div class="rpt-empty-cell" contenteditable="true"></div>
-                    <div class="fw-bold mt-3 mb-1">Bil. Mohala</div>
-                    <div class="rpt-db-val">@Model.TotalMohala</div>
-                    <div class="fw-bold mt-2 mb-1">Bil. Penempatan/Taman</div>
-                    <div class="rpt-empty-cell" contenteditable="true"></div>
-                    <div class="fw-bold mt-2 mb-1">Bil. Rumah Orang Islam</div>
-                    <div class="rpt-empty-cell" contenteditable="true"></div>
-                </th>
+                </td>
+                <td class="rpt-input" contenteditable="true"></td>
             </tr>
         </thead>
         <tbody>
@@ -100,67 +101,72 @@
             <tr>
                 <td rowspan="3" class="rpt-category">Ulamak</td>
                 <td>1 Thn</td>
-                <td class="rpt-input" contenteditable="true"></td>
+                <td class="rpt-input rpt-db-val text-center" contenteditable="true">@(Model.UlamakCount1T > 0 ? Model.UlamakCount1T : "")</td>
                 <td class="rpt-input" contenteditable="true"></td>
                 <td rowspan="3" class="rpt-category">Masturat</td>
                 <td>2B / 40H</td>
+                <td class="rpt-input rpt-db-val text-center" contenteditable="true">@(Model.MasturatCount2B + Model.MasturatCount40H > 0 ? Model.MasturatCount2B + Model.MasturatCount40H : "")</td>
                 <td class="rpt-input" contenteditable="true"></td>
                 <td class="rpt-input" contenteditable="true"></td>
                 <td class="rpt-input" contenteditable="true"></td>
+                <th rowspan="4" class="rpt-right-block">
+                    <div class="fw-bold mt-3 mb-1">BIL. TAKLIM MINGGUAN MASTURAT</div>
+                </th>
+                <td rowspan="4" class="rpt-input" contenteditable="true"></td>
             </tr>
             <tr>
                 <td>4B</td>
-                <td class="rpt-input" contenteditable="true"></td>
+                <td class="rpt-input rpt-db-val text-center" contenteditable="true">@(Model.UlamakCount4B > 0 ? Model.UlamakCount4B : "")</td>
                 <td class="rpt-input" contenteditable="true"></td>
                 <td>10H</td>
-                <td class="rpt-input" contenteditable="true"></td>
-                <td class="rpt-input" contenteditable="true"></td>
-                <td></td>
+                <td colspan="2" class="rpt-input rpt-db-val text-center" contenteditable="true">@(Model.MasturatCount10H > 0 ? Model.MasturatCount10H : "")</td>
+                <td colspan="2" class="rpt-input" contenteditable="true"></td>                
             </tr>
             <tr>
                 <td>40H</td>
-                <td class="rpt-input" contenteditable="true"></td>
+                <td class="rpt-input rpt-db-val text-center" contenteditable="true">@(Model.UlamakCount40H > 0 ? Model.UlamakCount40H : "")</td>
                 <td class="rpt-input" contenteditable="true"></td>
                 <td>3H</td>
-                <td class="rpt-input" contenteditable="true"></td>
-                <td class="rpt-input" contenteditable="true"></td>
-                <td></td>
+                <td colspan="2" class="rpt-input rpt-db-val text-center" contenteditable="true">@(Model.MasturatCount3H > 0 ? Model.MasturatCount3H : "")</td>
+                <td colspan="2" class="rpt-input" contenteditable="true"></td>
             </tr>
             <!-- Rijal -->
             <tr>
                 <td rowspan="3" class="rpt-category">Rijal</td>
                 <td>4B</td>
-                <td class="rpt-input" contenteditable="true"></td>
+                <td class="rpt-input rpt-db-val text-center" contenteditable="true">@(Model.RijalCount4B > 0 ? Model.RijalCount4B : "")</td>
                 <td class="rpt-input" contenteditable="true"></td>
                 <td colspan="2" class="fw-bold">Jumlah Masturat</td>
-                <td class="rpt-input" contenteditable="true"></td>
-                <td class="rpt-input" contenteditable="true"></td>
-                <td></td>
+                <td colspan="2" class="rpt-input rpt-db-val text-center" contenteditable="true">@(Model.TotalMasturat > 0 ? Model.TotalMasturat : "")</td>
+                <td colspan="2" class="rpt-input" contenteditable="true"></td>
             </tr>
             <tr>
                 <td>40H</td>
-                <td class="rpt-input" contenteditable="true"></td>
+                <td class="rpt-input rpt-db-val text-center" contenteditable="true">@(Model.RijalCount40H > 0 ? Model.RijalCount40H : "")</td>
                 <td class="rpt-input" contenteditable="true"></td>
                 <td colspan="2">Bil. Masjid</td>
-                <td class="rpt-input" contenteditable="true"></td>
-                <td colspan="2"></td>
+                <td colspan="4" class="rpt-input rpt-db-val text-center" contenteditable="true">@(Model.TotalMasjid > 0 ? Model.TotalMasjid : "")</td>
+                <td>Bil. Mohala</td>
+                <td class="rpt-input rpt-db-val text-center" contenteditable="true">@Model.TotalMohala</td>
             </tr>
             <tr>
                 <td>3H</td>
-                <td class="rpt-input" contenteditable="true"></td>
-                <td></td>
+                <td class="rpt-input rpt-db-val text-center" contenteditable="true">@(Model.RijalCount3H > 0 ? Model.RijalCount3H : "")</td>
+                <td class="rpt-input text-center" contenteditable="true"></td>
                 <td colspan="2">Bil. Surau</td>
+                <td colspan="4" class="rpt-input rpt-db-val text-center" contenteditable="true">@(Model.TotalSurau > 0 ? Model.TotalSurau : "")</td>
+                <td>Bil. Penempatan/Taman</td>
                 <td class="rpt-input" contenteditable="true"></td>
-                <td colspan="2"></td>
             </tr>
             <!-- Jumlah -->
             <tr>
                 <td colspan="2" class="fw-bold">Jumlah Rakan Seusaha</td>
-                <td class="rpt-input" contenteditable="true"></td>
+                <td class="rpt-input rpt-db-val text-center" contenteditable="true">@Model.TotalKarkun</td>
                 <td class="rpt-input" contenteditable="true"></td>
                 <td colspan="2" class="fw-bold">Jumlah Masjid/Surau</td>
+                <td colspan="4" class="rpt-input rpt-db-val text-center" contenteditable="true">@(Model.TotalMasjid + Model.TotalSurau > 0 ? Model.TotalMasjid + Model.TotalSurau : "")</td>
+                <td>Bil. Rumah Orang Islam</td>
                 <td class="rpt-input" contenteditable="true"></td>
-                <td colspan="2"></td>
             </tr>
         </tbody>
     </table>
@@ -169,11 +175,9 @@
     <table class="rpt-table rpt-amal-tbl">
         <thead>
             <tr>
-                <th rowspan="2" class="rpt-zone-col" style="writing-mode:vertical-rl;transform:rotate(180deg);width:28px">
-                    ZONE / HALKAH / MOHALA KERJA TEMPATAN
-                </th>
+                <th rowspan="2"></th>
                 <th rowspan="2" class="text-center" style="width:32px">No.</th>
-                <th rowspan="2">PENGELUARAN JEMAAH / AMAL</th>
+                <th rowspan="2">AMAL</th>
                 <th rowspan="2" class="text-center" style="width:70px">Pencapaian<br>Sebelum</th>
                 <th rowspan="2" class="text-center" style="width:70px">Azaim Jord<br>Halkah</th>
                 <th colspan="@wCols" class="text-center">BULAN : @Model.MonthYearLabel</th>
@@ -193,7 +197,11 @@
                 var typeId = t.Id ?? "";
                 var jumlah = Model.GetJumlah(typeId, t.ValueType);
                 <tr>
-                    <td></td>
+                    @if (rowNum == 1)
+                    {
+                        <td rowspan="@Model.AmalTypeList.Count()" class="rpt-zone-col" style="writing-mode:vertical-rl;transform:rotate(180deg);width:28px">
+                    ZONE / HALKAH / MOHALA KERJA TEMPATAN</td>
+                    }                    
                     <td class="text-center">@(rowNum++)</td>
                     <td>@t.Name</td>
                     <td class="rpt-input text-center" contenteditable="true"></td>
@@ -255,13 +263,21 @@
 @@media print {
     .sidebar, .topbar, .no-print, .sidebar-overlay { display: none !important; }
     .main-wrap { margin: 0 !important; padding: 0 !important; }
-    #report-wrapper { width: 100%; font-size: 7.5pt; }
-    .rpt-table td, .rpt-table th { border: 0.5pt solid #000 !important; padding: 2px 3px; }
+    #report-wrapper { width: 100%; font-size: 6pt; page-break-inside: avoid; }
+    .rpt-table { margin-bottom: 0 !important; }
+    .rpt-table td, .rpt-table th { border: 0.5pt solid #000 !important; padding: 1px 2px !important; }
+    .rpt-title { font-size: 7pt !important; padding: 2px !important; }
+    .rpt-label, .rpt-value { font-size: 6pt !important; }
     .rpt-input { background: transparent !important; }
+    .rpt-db-val { font-size: inherit !important; }
+    .rpt-right-block { font-size: 5.5pt !important; padding: 1px 2px !important; }
+    .rpt-right-block div { margin: 0 !important; padding: 0 !important; }
+    .rpt-category { font-size: 6pt !important; }
     .rpt-has-data { background: transparent !important; font-weight: bold; }
     .rpt-jumlah { background: transparent !important; font-weight: bold; }
-    .rpt-amal-tbl thead th { background: #000 !important; color: #fff !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-    @@page { size: A4 landscape; margin: 10mm; }
+    .rpt-amal-tbl thead th { background: #000 !important; color: #fff !important; font-size: 5.5pt !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    .rpt-zone-col { background: #000 !important; color: #fff !important; font-size: 5pt !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    @@page { size: A4 landscape; margin: 8mm; }
 }
 </style>
 <script>
@@ -272,6 +288,13 @@ function applyFilter(param, val) {
     if (param === 'mohala') u.searchParams.set('FilterMohalaId', val);
     if (param === 'month')  u.searchParams.set('FilterMonth', val);
     if (param === 'year')   u.searchParams.set('FilterYear', val);
+    window.location.href = u.toString();
+}
+
+function applyHalkahFilter(val) {
+    const u = new URL(window.location.href);
+    u.searchParams.set('FilterHalkahId', val);
+    u.searchParams.delete('FilterMohalaId'); // reset mohala when halkah changes
     window.location.href = u.toString();
 }
 </script>

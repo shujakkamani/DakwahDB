@@ -10,8 +10,18 @@
 </div>
 
 <div class="content-card">
+    <div class="filter-bar">
+        <span class="filter-label">Filter</span>
+        <input id="fSearch" type="search" class="form-control form-control-sm" style="max-width:200px" placeholder="Search name…" oninput="applyFilter()">
+        <select id="fStatus" class="form-select form-select-sm" style="max-width:140px" onchange="applyFilter()">
+            <option value="">All Status</option>
+            <option>Active</option>
+            <option>Inactive</option>
+        </select>
+        <span id="rowCount" class="ms-auto text-muted small"></span>
+    </div>
     <div class="table-responsive">
-        <table class="table table-bordered">
+        <table class="table table-bordered" id="tbl">
             <thead>
                 <tr><th>Name</th><th>Description</th><th>Status</th><th>PIC</th><th></th></tr>
             </thead>
@@ -89,5 +99,24 @@ function setEdit(id, name, desc, status) {
     document.getElementById('eDesc').value = desc;
     document.getElementById('eStatus').value = status;
 }
+
+function applyFilter() {
+    const search = document.getElementById('fSearch').value.toLowerCase();
+    const status = document.getElementById('fStatus').value.toLowerCase();
+    const rows = document.querySelectorAll('#tbl tbody tr');
+    let visible = 0, total = 0;
+    rows.forEach(row => {
+        if (row.cells.length <= 1) return; // skip empty-state row
+        total++;
+        const name  = row.cells[0]?.textContent.toLowerCase() ?? '';
+        const rowSt = row.cells[2]?.textContent.trim().toLowerCase() ?? '';
+        const show  = (!search || name.includes(search)) && (!status || rowSt === status);
+        row.style.display = show ? '' : 'none';
+        if (show) visible++;
+    });
+    document.getElementById('rowCount').textContent =
+        visible === total ? `${total} record${total !== 1 ? 's' : ''}` : `${visible} of ${total}`;
+}
+document.addEventListener('DOMContentLoaded', applyFilter);
 </script>
 }

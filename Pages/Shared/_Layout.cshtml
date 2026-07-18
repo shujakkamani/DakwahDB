@@ -56,30 +56,32 @@
         <a class="sidebar-link @Nav("/manage/amal")" asp-page="/Manage/Amal">
             <i class="bi bi-heart-fill"></i> Amal
         </a>
-        @if (userRole == "Admin")
-        {
-            <a class="sidebar-link @Nav("/manage/azam")" asp-page="/Manage/Azam">
-                <i class="bi bi-send-fill"></i> Azam
-            </a>
-        }
+        <a class="sidebar-link @Nav("/manage/azam")" asp-page="/Manage/Azam">
+            <i class="bi bi-send-fill"></i> Azam
+        </a>
 
         <div class="nav-label">Reports</div>
         <a class="sidebar-link @Nav("/manage/report")" asp-page="/Manage/Report">
             <i class="bi bi-file-earmark-bar-graph-fill"></i> Laporan Mingguan
+        </a>
+
+        <div class="nav-label">Account</div>
+        <a class="sidebar-link @Nav("/manage/profile")" asp-page="/Manage/Profile">
+            <i class="bi bi-person-circle"></i> My Profile
         </a>
     </nav>
 
     @if (!string.IsNullOrEmpty(userName))
     {
         <div class="sidebar-foot">
-            <div class="sidebar-user">
+            <a class="sidebar-user text-decoration-none" asp-page="/Manage/Profile">
                 <div class="user-avatar">@(char.ToUpper(userName[0]))</div>
                 <div class="user-info">
                     <span class="uname">@userName</span>
                     <span class="urole">@userRole</span>
                 </div>
-            </div>
-            <a asp-page="/Login" class="btn-logout">
+            </a>
+            <a asp-page="/Logout" class="btn-logout">
                 <i class="bi bi-box-arrow-right"></i> Logout
             </a>
         </div>
