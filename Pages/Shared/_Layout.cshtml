@@ -41,15 +41,12 @@
         </a>
 
         <div class="nav-label">Manage</div>
-        @if (userRole == "Admin")
-        {
-            <a class="sidebar-link @Nav("/manage/halkah")" asp-page="/Manage/Halkah">
-                <i class="bi bi-diagram-3-fill"></i> Halkah
-            </a>
-            <a class="sidebar-link @Nav("/manage/mohala")" asp-page="/Manage/Mohala">
-                <i class="bi bi-geo-alt-fill"></i> Mohala
-            </a>
-        }
+        <a class="sidebar-link @Nav("/manage/halkah")" asp-page="/Manage/Halkah">
+            <i class="bi bi-diagram-3-fill"></i> Halkah
+        </a>
+        <a class="sidebar-link @Nav("/manage/mohala")" asp-page="/Manage/Mohala">
+            <i class="bi bi-geo-alt-fill"></i> Mohala
+        </a>
         <a class="sidebar-link @Nav("/manage/karkun")" asp-page="/Manage/Karkun">
             <i class="bi bi-person-fill"></i> Karkun
         </a>
@@ -101,6 +98,12 @@
         {
             <span class="badge bg-success bg-opacity-10 text-success border border-success border-opacity-25 small fw-semibold d-none d-sm-inline">@userRole</span>
         }
+        @if (string.IsNullOrEmpty(userName))
+        {
+            <button type="button" class="btn btn-success btn-sm ms-auto" data-bs-toggle="modal" data-bs-target="#loginModal">
+                <i class="bi bi-box-arrow-in-right me-1"></i> Login
+            </button>
+        }
     </div>
 
     <div class="page-body">
@@ -122,6 +125,69 @@ function closeSidebar() {
     document.getElementById('sidebarOverlay').classList.remove('open');
 }
 </script>
+
+<!-- ===== LOGIN MODAL ===== -->
+<div class="modal fade" id="loginModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title"><i class="bi bi-person-lock me-2"></i>Login</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <form id="loginForm">
+        @Html.AntiForgeryToken()
+        <div class="modal-body">
+          <div id="loginError" class="alert alert-danger py-2 d-none" role="alert"></div>
+          <div class="mb-3">
+            <label class="form-label">Username</label>
+            <input type="text" name="Username" id="loginUsername" class="form-control" required autocomplete="username" />
+          </div>
+          <div class="mb-2">
+            <label class="form-label">Password</label>
+            <input type="password" name="Password" id="loginPassword" class="form-control" required autocomplete="current-password" />
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
+          <button type="submit" class="btn btn-success" id="loginSubmit">
+            <i class="bi bi-box-arrow-in-right me-1"></i> Login
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<script>
+document.getElementById('loginForm')?.addEventListener('submit', async function (e) {
+    e.preventDefault();
+    var form = e.target;
+    var errBox = document.getElementById('loginError');
+    var btn = document.getElementById('loginSubmit');
+    errBox.classList.add('d-none');
+    btn.disabled = true;
+    try {
+        var resp = await fetch('/Login?handler=LoginAjax', {
+            method: 'POST',
+            body: new FormData(form),
+            headers: { 'X-Requested-With': 'XMLHttpRequest' }
+        });
+        var data = await resp.json();
+        if (data.success) {
+            window.location.reload();
+        } else {
+            errBox.textContent = data.message || 'Login failed.';
+            errBox.classList.remove('d-none');
+            btn.disabled = false;
+        }
+    } catch (ex) {
+        errBox.textContent = 'Could not reach the server. Please try again.';
+        errBox.classList.remove('d-none');
+        btn.disabled = false;
+    }
+});
+</script>
+
 @await RenderSectionAsync("Scripts", required: false)
 </body>
 </html>
