@@ -183,8 +183,6 @@ public class ReportModel : PageModel
     // ── Page GET ─────────────────────────────────────────────────────
     public async Task<IActionResult> OnGetAsync()
     {
-        if (string.IsNullOrEmpty(HttpContext.Session.GetString("UserName")))
-            return RedirectToPage("/Login");
         await LoadDataAsync();
         return Page();
     }
@@ -192,8 +190,6 @@ public class ReportModel : PageModel
     // ── Excel export GET (?handler=Excel) ────────────────────────────
     public async Task<IActionResult> OnGetExcelAsync()
     {
-        if (string.IsNullOrEmpty(HttpContext.Session.GetString("UserName")))
-            return RedirectToPage("/Login");
         await LoadDataAsync();
 
         var html  = BuildExcelHtml();
