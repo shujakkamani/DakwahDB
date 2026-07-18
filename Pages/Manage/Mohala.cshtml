@@ -54,9 +54,15 @@
                         </td>
                         <td>@item.PIC</td>
                         <td style="white-space:nowrap">
+                            @if (!string.IsNullOrWhiteSpace(item.Location) && (item.Location.StartsWith("http://") || item.Location.StartsWith("https://")))
+                            {
+                            <a href="@item.Location" target="_blank" rel="noopener noreferrer" class="btn btn-outline-secondary btn-sm" title="Open in Google Maps">
+                                <i class="bi bi-geo-alt-fill"></i>
+                            </a>
+                            }
                             @if (isAdmin) {
                             <button class="btn btn-warning btn-sm"
-                                onclick="setEdit('@item.Id','@item.HalkahId','@Html.Raw((item.HalkahName ?? "").Replace("'","&#39;"))','@Html.Raw((item.Name ?? "").Replace("'","&#39;"))','@Html.Raw((item.Description ?? "").Replace("'","&#39;"))','@item.Type','@item.Status')"
+                                onclick="setEdit('@item.Id','@item.HalkahId','@Html.Raw((item.HalkahName ?? "").Replace("'","&#39;"))','@Html.Raw((item.Name ?? "").Replace("'","&#39;"))','@Html.Raw((item.Description ?? "").Replace("'","&#39;"))','@item.Type','@item.Status','@Html.Raw((item.Location ?? "").Replace("'","&#39;"))')"
                                 data-bs-toggle="modal" data-bs-target="#editModal">
                                 <i class="bi bi-pencil-fill"></i>
                             </button>
@@ -93,6 +99,7 @@
                 <input name="Form.HalkahName" class="form-control mb-2" placeholder="Halkah Name (auto)" readonly />
                 <input asp-for="Form.Name" class="form-control mb-2" placeholder="Mohala Name" required />
                 <input asp-for="Form.Description" class="form-control mb-2" placeholder="Description" />
+                <input asp-for="Form.Location" class="form-control mb-2" placeholder="Google Map Location (link)" />
                 <select asp-for="Form.Type" class="form-select mb-2"><option>Masjid</option><option>Surau</option></select>
                 <select asp-for="Form.Status" class="form-select mb-2"><option>Active</option><option>Inactive</option></select>
             </div>
@@ -112,6 +119,7 @@
                 <input id="eHalkahName" name="Form.HalkahName" class="form-control mb-2" placeholder="Halkah Name" readonly />
                 <input id="eName" name="Form.Name" class="form-control mb-2" placeholder="Mohala Name" required />
                 <input id="eDesc" name="Form.Description" class="form-control mb-2" placeholder="Description" />
+                <input id="eLocation" name="Form.Location" class="form-control mb-2" placeholder="Google Map Location (link)" />
                 <select id="eType" name="Form.Type" class="form-select mb-2"><option>Masjid</option><option>Surau</option></select>
                 <select id="eStatus" name="Form.Status" class="form-select mb-2"><option>Active</option><option>Inactive</option></select>
             </div>
@@ -122,7 +130,7 @@
 
 @section Scripts {
 <script>
-function setEdit(id, halkahId, halkahName, name, desc, type, status) {
+function setEdit(id, halkahId, halkahName, name, desc, type, status, location) {
     document.getElementById('eId').value = id;
     document.getElementById('eHalkahId').value = halkahId;
     document.getElementById('eHalkahName').value = halkahName;
@@ -130,6 +138,7 @@ function setEdit(id, halkahId, halkahName, name, desc, type, status) {
     document.getElementById('eDesc').value = desc;
     document.getElementById('eType').value = type;
     document.getElementById('eStatus').value = status;
+    document.getElementById('eLocation').value = location;
 }
 
 const userHalkahId = '@Model.UserHalkahId';
