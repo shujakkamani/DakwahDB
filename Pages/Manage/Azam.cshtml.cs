@@ -23,9 +23,6 @@ public class AzamModel : PageModel
 
     public async Task<IActionResult> OnGetAsync()
     {
-        if (string.IsNullOrEmpty(HttpContext.Session.GetString("UserName")))
-            return RedirectToPage("/Login");
-
         var role = HttpContext.Session.GetString("Role") ?? "";
         IsAdmin = role == "Admin";
         UserMohalaId   = HttpContext.Session.GetString("MohalaId")   ?? "";
@@ -37,18 +34,9 @@ public class AzamModel : PageModel
             HalkahList = await _db.GetAllHalkahAsync();
             UserHalkahId = allMohala.FirstOrDefault(m => m.Id == UserMohalaId)?.HalkahId ?? "";
 
-            if (IsAdmin)
-            {
-                MohalaList  = allMohala;
-                KarkunList  = await _db.GetAllKarkunAsync();
-                Items       = await _db.GetAllAzamAsync();
-            }
-            else
-            {
-                MohalaList  = allMohala.Where(m => m.Id == UserMohalaId).ToList();
-                KarkunList  = (await _db.GetAllKarkunAsync()).Where(k => k.MohalaId == UserMohalaId).ToList();
-                Items       = (await _db.GetAllAzamAsync()).Where(a => a.MohalaId == UserMohalaId).ToList();
-            }
+            MohalaList  = allMohala;
+            KarkunList  = await _db.GetAllKarkunAsync();
+            Items       = await _db.GetAllAzamAsync();
         }
         catch (Exception ex) { ErrorMessage = ex.Message; }
         return Page();
@@ -56,6 +44,9 @@ public class AzamModel : PageModel
 
     public async Task<IActionResult> OnPostAddAsync()
     {
+        if (string.IsNullOrEmpty(HttpContext.Session.GetString("UserName")))
+            return RedirectToPage();
+
         var role = HttpContext.Session.GetString("Role") ?? "";
         try
         {

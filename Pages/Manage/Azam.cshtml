@@ -1,6 +1,6 @@
 @page
 @model Halkah.Pages.Manage.AzamModel
-@{ ViewData["Title"] = "Azam"; var isAdmin = Model.IsAdmin; }
+@{ ViewData["Title"] = "Azam"; var isAdmin = Model.IsAdmin; var isLoggedIn = !string.IsNullOrEmpty(HttpContext.Session.GetString("UserName")); }
 @{
     var karkunJson = System.Text.Json.JsonSerializer.Serialize(
         Model.KarkunList.Select(k => new { id = k.Id, name = k.Name, mohalaId = k.MohalaId })
@@ -20,9 +20,12 @@
 
 <div class="page-header">
     <h1 class="page-title">Azam</h1>
+    @if (isLoggedIn)
+    {
     <button class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#addModal">
         <i class="bi bi-plus-lg me-1"></i> Add
     </button>
+    }
 </div>
 
 <div class="content-card">
@@ -187,6 +190,7 @@ const allMohalaData = @Html.Raw(mohalaJson);
 const userHalkahId  = '@Model.UserHalkahId';
 const userMohalaId  = '@Model.UserMohalaId';
 const isAdmin       = @(isAdmin ? "true" : "false");
+const isLoggedIn    = @(isLoggedIn ? "true" : "false");
 
 /* ── Modal: filter Karkun by Mohala ── */
 function filterKarkun(mohalaSelect, karkunSelectId, mohalaNameId, karkunNameId, selectedId) {
