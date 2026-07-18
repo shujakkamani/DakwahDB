@@ -86,6 +86,12 @@
                         <td>@item.PhoneNo</td>
                         <td><span class="badge-status @(item.Status == "Active" ? "badge-active" : "badge-inactive")">@item.Status</span></td>
                         <td style="white-space:nowrap">
+                            @if (!string.IsNullOrWhiteSpace(item.Location) && (item.Location.StartsWith("http://") || item.Location.StartsWith("https://")))
+                            {
+                            <a href="@item.Location" target="_blank" rel="noopener noreferrer" class="btn btn-outline-secondary btn-sm" title="Open in Google Maps">
+                                <i class="bi bi-geo-alt-fill"></i>
+                            </a>
+                            }
                             @if (isAdmin)
                             {
                                 <button class="btn btn-warning btn-sm"
@@ -95,6 +101,7 @@
                                     data-age="@item.Age"
                                     data-phone="@item.PhoneNo"
                                     data-addr="@item.Address"
+                                    data-location="@item.Location"
                                     data-username="@item.Username"
                                     data-role="@item.Role"
                                     data-status="@item.Status"
@@ -157,6 +164,7 @@
                     <div class="col-md-4"><input asp-for="Form.Age" type="number" class="form-control" placeholder="Age" /></div>
                     <div class="col-md-6"><input asp-for="Form.PhoneNo" class="form-control" placeholder="Phone No" /></div>
                     <div class="col-md-6"><input asp-for="Form.Address" class="form-control" placeholder="Address" /></div>
+                    <div class="col-12"><input asp-for="Form.Location" class="form-control" placeholder="Google Map Location (link)" /></div>
                     <div class="col-md-6"><input asp-for="Form.Username" class="form-control" placeholder="Username" /></div>
                     <div class="col-md-6"><input asp-for="PlainPassword" type="password" class="form-control" placeholder="Password" /></div>
                     <div class="col-md-6">
@@ -252,6 +260,7 @@
                     <div class="col-md-4"><input id="eAge" name="Form.Age" type="number" class="form-control" placeholder="Age" /></div>
                     <div class="col-md-6"><input id="ePhone" name="Form.PhoneNo" class="form-control" placeholder="Phone No" /></div>
                     <div class="col-md-6"><input id="eAddr" name="Form.Address" class="form-control" placeholder="Address" /></div>
+                    <div class="col-12"><input id="eLocation" name="Form.Location" class="form-control" placeholder="Google Map Location (link)" /></div>
                     <div class="col-md-6"><select id="eRole" name="Form.Role" class="form-select"><option>User</option><option>Admin</option></select></div>
                     <div class="col-md-6"><select id="eStatus" name="Form.Status" class="form-select"><option>Active</option><option>Inactive</option></select></div>
 
@@ -408,6 +417,7 @@ function setEdit(btn) {
     document.getElementById('eAge').value     = d.age;
     document.getElementById('ePhone').value   = d.phone;
     document.getElementById('eAddr').value    = d.addr;
+    document.getElementById('eLocation').value = d.location;
     document.getElementById('eRole').value    = d.role;
     document.getElementById('eStatus').value  = d.status;
 
