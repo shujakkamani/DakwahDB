@@ -25,9 +25,6 @@ public class KarkunModel : PageModel
 
     public async Task<IActionResult> OnGetAsync()
     {
-        if (string.IsNullOrEmpty(HttpContext.Session.GetString("UserName")))
-            return RedirectToPage("/Login");
-
         var role = HttpContext.Session.GetString("Role") ?? "";
         IsAdmin = role == "Admin";
         UserMohalaId = HttpContext.Session.GetString("MohalaId") ?? "";
@@ -39,15 +36,7 @@ public class KarkunModel : PageModel
             HalkahList = await _db.GetAllHalkahAsync();
             UserHalkahId = MohalaList.FirstOrDefault(m => m.Id == UserMohalaId)?.HalkahId ?? "";
 
-            if (IsAdmin)
-            {
-                Items = allItems;
-            }
-            else
-            {
-                Items = allItems.Where(k => k.MohalaId == UserMohalaId).ToList();
-                MohalaList = MohalaList.Where(m => m.Id == UserMohalaId).ToList();
-            }
+            Items = allItems;
         }
         catch (Exception ex)
         {
@@ -58,6 +47,9 @@ public class KarkunModel : PageModel
 
     public async Task<IActionResult> OnPostAddAsync()
     {
+        if (string.IsNullOrEmpty(HttpContext.Session.GetString("UserName")))
+            return RedirectToPage();
+
         var role = HttpContext.Session.GetString("Role") ?? "";
         var mohalaId = HttpContext.Session.GetString("MohalaId") ?? "";
 
