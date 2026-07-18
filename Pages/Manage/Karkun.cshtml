@@ -86,7 +86,7 @@
                         <td>@item.PhoneNo</td>
                         <td><span class="badge-status @(item.Status == "Active" ? "badge-active" : "badge-inactive")">@item.Status</span></td>
                         <td style="white-space:nowrap">
-                            @if (!string.IsNullOrWhiteSpace(item.Location) && (item.Location.StartsWith("http://") || item.Location.StartsWith("https://")))
+                            @if (isLoggedIn && !string.IsNullOrWhiteSpace(item.Location) && (item.Location.StartsWith("http://") || item.Location.StartsWith("https://")))
                             {
                             <a href="@item.Location" target="_blank" rel="noopener noreferrer" class="btn btn-outline-secondary btn-sm" title="Open in Google Maps">
                                 <i class="bi bi-geo-alt-fill"></i>
