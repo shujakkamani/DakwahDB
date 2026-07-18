@@ -272,32 +272,10 @@
         <h3>Welcome Back</h3>
         <p class="sub">Sign in to your account</p>
 
-        @if (!string.IsNullOrEmpty(Model.DbStatus))
-        {
-            var isOk = Model.DbStatus.StartsWith("OK");
-            <div class="alert-custom @(isOk ? "alert-success" : "alert-danger")">
-                <strong><i class="bi bi-database me-1"></i>DB:</strong> @Model.DbStatus
-            </div>
-        }
-
         @if (!string.IsNullOrEmpty(Model.ErrorMessage))
         {
             <div class="alert-custom alert-danger">
                 <i class="bi bi-exclamation-triangle me-1"></i> @Model.ErrorMessage
-            </div>
-        }
-
-        @if (!string.IsNullOrEmpty(Model.DebugHash))
-        {
-            <div class="alert-custom alert-warning">
-                <strong>Hash:</strong> <code style="word-break:break-all;font-size:.8rem">@Model.DebugHash</code>
-            </div>
-        }
-
-        @if (!string.IsNullOrEmpty(Model.DebugDoc))
-        {
-            <div class="alert-custom alert-info">
-                <strong>DB record:</strong> @Model.DebugDoc
             </div>
         }
 
