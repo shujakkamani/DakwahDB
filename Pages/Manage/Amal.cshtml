@@ -1,8 +1,19 @@
 @page
 @model Halkah.Pages.Manage.AmalModel
-@{ ViewData["Title"] = "Amal"; var isAdmin = Model.IsAdmin; }
+@{ ViewData["Title"] = "Amal"; var isAdmin = Model.IsAdmin; var filterHalkahId = Model.FilterHalkahId; var isLoggedIn = !string.IsNullOrEmpty(HttpContext.Session.GetString("UserName")); }
 @{
     var isTypes = Model.ActiveTab == "types";
+
+    var mohalaOptionsJson = System.Text.Json.JsonSerializer.Serialize(
+        Model.MohalaList.Select(m => new { id = m.Id, name = m.Name })
+    );
+
+    var prevFilledDataJson = System.Text.Json.JsonSerializer.Serialize(
+        Model.PrevMohalaFillStatus.ToDictionary(
+            kvp => kvp.Key,
+            kvp => kvp.Value.Select(a => new { typeId = a.AmalTypeId, value = a.Value ?? "" }).ToList()
+        )
+    );
 
     var amalTypeJson = System.Text.Json.JsonSerializer.Serialize(
         Model.AmalTypeList.Select(t => new {
@@ -35,10 +46,18 @@
     <form id="del-@item.Id" method="post" asp-page-handler="Delete" asp-route-id="@item.Id" style="display:none">
         <input type="hidden" name="FilterYear" value="@Model.FilterYear" />
         <input type="hidden" name="FilterWeek" value="@Model.FilterWeek" />
+        <input type="hidden" name="FilterHalkahId" value="@Model.FilterHalkahId" />
         <input type="hidden" name="ActiveTab" value="records" />
     </form>
 }
 
+@if (TempData["SuccessMessage"] is string ok)
+{
+    <div class="alert alert-success alert-dismissible fade show">
+        <i class="bi bi-check-circle me-1"></i> @ok
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+}
 @if (TempData["ErrorMessage"] is string err)
 {
     <div class="alert alert-danger alert-dismissible fade show">
@@ -80,19 +99,44 @@
         <div class="tab-pane fade @(!isTypes ? "show active" : "")" id="panel-records" role="tabpanel">
 
             <div class="filter-bar">
-                <span class="filter-label"><i class="bi bi-calendar3 me-1"></i>Week</span>
+                <span class="filter-label"><i class="bi bi-grid me-1"></i>Halkah</span>
+                @if (isAdmin)
+                {
+                    <select id="filterHalkah" class="form-select form-select-sm" style="max-width:180px"
+                        onchange="navigateFilter()">
+                        <option value="">— All Halkah —</option>
+                        @foreach (var h in Model.HalkahList.Where(h => h.Status == "Active").OrderBy(h => h.Name))
+                        {
+                            if (h.Id == filterHalkahId)
+                            {
+                                <option value="@h.Id" selected>@h.Name</option>
+                            }
+                            else
+                            {
+                                <option value="@h.Id">@h.Name</option>
+                            }
+                        }
+                    </select>
+                }
+                else
+                {
+                    var userHalkah = Model.HalkahList.FirstOrDefault(h => h.Id == Model.UserHalkahId);
+                    <input class="form-control form-control-sm" style="max-width:180px;background:var(--g50);font-weight:600"
+                        value="@(userHalkah?.Name ?? "—")" readonly />
+                }
+                <span class="filter-label ms-2"><i class="bi bi-calendar3 me-1"></i>Week</span>
                 <select id="filterYear" class="form-select form-select-sm" style="max-width:100px"
                     onchange="onFilterYearChange()"></select>
                 <select id="filterWeek" class="form-select form-select-sm" style="max-width:140px"
                     onchange="navigateFilter()"></select>
-                @if (isAdmin)
-                {
-                    <div class="ms-auto">
-                        <button class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#addRecordModal">
-                            <i class="bi bi-plus-lg me-1"></i>Add Record
-                        </button>
-                    </div>
-                }
+                <div class="ms-auto">
+                    @if (isLoggedIn)
+                    {
+                    <button class="btn btn-primary btn-sm" onclick="openAddModal()">
+                        <i class="bi bi-plus-lg me-1"></i>Add Record
+                    </button>
+                    }
+                </div>
             </div>
 
             <div class="table-responsive">
@@ -129,8 +173,7 @@
                                     else
                                     {
                                         <button class="btn btn-outline-success btn-sm"
-                                            onclick="openAddForMohala('@mId','@Html.Raw(mNameEsc)')"
-                                            data-bs-toggle="modal" data-bs-target="#addRecordModal">
+                                            onclick="openAddForMohala('@mId','@Html.Raw(mNameEsc)')">
                                             <i class="bi bi-plus-lg me-1"></i>Add
                                         </button>
                                     }
@@ -204,6 +247,7 @@
                                     <form method="post" asp-page-handler="DeleteType" asp-route-id="@t.Id" style="display:inline">
                                         <input type="hidden" name="FilterYear" value="@Model.FilterYear" />
                                         <input type="hidden" name="FilterWeek" value="@Model.FilterWeek" />
+                                        <input type="hidden" name="FilterHalkahId" value="@Model.FilterHalkahId" />
                                         <input type="hidden" name="ActiveTab" value="types" />
                                         <button class="btn btn-danger btn-sm" onclick="return confirm('Delete @t.Name?')">
                                             <i class="bi bi-trash-fill"></i>
@@ -257,28 +301,16 @@
             <div class="modal-body">
                 <input type="hidden" name="FilterYear" value="@Model.FilterYear" />
                 <input type="hidden" name="FilterWeek" value="@Model.FilterWeek" />
+                <input type="hidden" name="FilterHalkahId" value="@Model.FilterHalkahId" />
                 <input type="hidden" name="ActiveTab" value="records" />
 
                 <!-- Mohala + Year + Week -->
                 <div class="row g-2 mb-3">
                     <div class="col-12 col-sm-5">
                         <label class="form-label fw-semibold">Mohala</label>
-                        @if (isAdmin)
-                        {
-                            <select id="addMohalaSelect" asp-for="Form.MohalaId" class="form-select"
-                                onchange="document.getElementById('addMohalaName').value=this.options[this.selectedIndex].text" required>
-                                <option value="">-- Select Mohala --</option>
-                                @foreach (var m in Model.MohalaList)
-                                { <option value="@m.Id">@m.Name</option> }
-                            </select>
-                            <input type="hidden" id="addMohalaName" name="Form.MohalaName" />
-                        }
-                        else
-                        {
-                            <input type="hidden" id="addMohalaSelect" name="Form.MohalaId" value="@Model.UserMohalaId" />
-                            <input type="hidden" id="addMohalaName" name="Form.MohalaName" value="@HttpContext.Session.GetString("MohalaName")" />
-                            <input class="form-control" value="@HttpContext.Session.GetString("MohalaName")" readonly />
-                        }
+                        <input type="hidden" id="addMohalaId" name="Form.MohalaId" />
+                        <input type="hidden" id="addMohalaName" name="Form.MohalaName" />
+                        <div id="addMohalaField"></div>
                     </div>
                     <div class="col-6 col-sm-4">
                         <label class="form-label fw-semibold">Year</label>
@@ -286,7 +318,7 @@
                     </div>
                     <div class="col-6 col-sm-3">
                         <label class="form-label fw-semibold">Week</label>
-                        <select id="addWeek" name="SelectedWeek" class="form-select" required></select>
+                        <select id="addWeek" name="SelectedWeek" class="form-select" required onchange="checkIfFilled()"></select>
                     </div>
                 </div>
 
@@ -307,7 +339,8 @@
                         <table class="table table-bordered table-sm mb-0 amal-fill-table">
                             <thead>
                                 <tr>
-                                    <th style="width:45%">Amal Type</th>
+                                    <th style="width:38%">Amal Type</th>
+                                    <th style="width:20%">Last Week</th>
                                     <th>Value</th>
                                 </tr>
                             </thead>
@@ -319,6 +352,7 @@
                                             <span class="fw-500">@t.Name</span>
                                             <small class="d-block text-muted" style="font-size:.72rem">@t.ValueType</small>
                                         </td>
+                                        <td class="align-middle text-muted small" id="prev-@t.Id">—</td>
                                         <td class="align-middle">
                                             @if (t.ValueType == "Number")
                                             {
@@ -355,17 +389,17 @@
                     <small class="text-muted d-block mt-1">Leave blank to skip that amal type.</small>
                 }
 
-                <!-- Status -->
-                <div class="mt-2" style="max-width:200px">
-                    <label class="form-label fw-semibold">Status</label>
-                    <select asp-for="Form.Status" class="form-select form-select-sm">
-                        <option>Active</option><option>Inactive</option>
-                    </select>
-                </div>
+                <input type="hidden" name="Form.Status" value="Active" />
             </div>
-            <div class="modal-footer">
-                <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
-                <button type="submit" class="btn btn-primary btn-sm"><i class="bi bi-check-lg me-1"></i>Save Records</button>
+            <div class="modal-footer flex-column align-items-stretch gap-2">
+                <div id="alreadyFilledMsg" class="alert alert-warning mb-0 py-2 px-3 small" style="display:none">
+                    <i class="bi bi-exclamation-triangle-fill me-1"></i>
+                    This Mohala already has records for the selected week. Use <strong>View</strong> to edit existing records.
+                </div>
+                <div class="d-flex justify-content-end gap-2">
+                    <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" id="addSaveBtn" class="btn btn-primary btn-sm"><i class="bi bi-check-lg me-1"></i>Save Records</button>
+                </div>
             </div>
         </form>
     </div></div>
@@ -382,38 +416,34 @@
             <div class="modal-body">
                 <input type="hidden" name="FilterYear" value="@Model.FilterYear" />
                 <input type="hidden" name="FilterWeek" value="@Model.FilterWeek" />
+                <input type="hidden" name="FilterHalkahId" value="@Model.FilterHalkahId" />
                 <input type="hidden" name="ActiveTab" value="records" />
-                <input type="hidden" id="eId" name="Form.Id" />
+                <input type="hidden" id="eId"             name="Form.Id" />
+                <input type="hidden" id="eFormMohalaId"   name="Form.MohalaId" />
+                <input type="hidden" id="eFormMohalaName" name="Form.MohalaName" />
+                <input type="hidden" id="eFormTypeId"     name="Form.AmalTypeId" />
+                <input type="hidden" id="eFormTypeName"   name="Form.AmalTypeName" />
+                <input type="hidden" id="eFormWeekDate"   name="Form.WeekDate" />
+                <input type="hidden" id="eFormStatus"     name="Form.Status" />
 
-                <label class="form-label">Mohala</label>
-                <select id="eMohalaId" name="Form.MohalaId" class="form-select mb-3"
-                    onchange="document.getElementById('eMohalaName').value=this.options[this.selectedIndex].text" required>
-                    <option value="">-- Select Mohala --</option>
-                    @foreach (var m in Model.MohalaList)
-                    { <option value="@m.Id">@m.Name</option> }
-                </select>
-                <input type="hidden" id="eMohalaName" name="Form.MohalaName" />
-
-                <label class="form-label">Amal Type</label>
-                <select id="eAmalTypeId" name="Form.AmalTypeId" class="form-select mb-3"
-                    onchange="onTypeChange('e',this)" required>
-                    <option value="">-- Select Amal Type --</option>
-                    @foreach (var t in Model.AmalTypeList.Where(t => t.Status == "Active"))
-                    { <option value="@t.Id">@t.Name</option> }
-                </select>
-                <input type="hidden" id="eAmalTypeName" name="Form.AmalTypeName" />
-
-                <label class="form-label">Week / Date</label>
-                <input id="eWeekDate" name="Form.WeekDate" type="date" class="form-control mb-3" required />
-
-                <label class="form-label" id="eValueLabel">Value</label>
-                <div id="eValueContainer">
-                    <input type="text" name="Form.Value" id="eValue" class="form-control" />
+                <div class="row g-2 mb-3">
+                    <div class="col-12">
+                        <label class="form-label fw-semibold small text-muted mb-1">Mohala</label>
+                        <div id="eMohalaDisplay" class="form-control bg-light fw-semibold"></div>
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label fw-semibold small text-muted mb-1">Amal Type</label>
+                        <div id="eTypeDisplay" class="form-control bg-light"></div>
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label fw-semibold small text-muted mb-1">Week Date</label>
+                        <div id="eDateDisplay" class="form-control bg-light text-muted"></div>
+                    </div>
                 </div>
 
-                <div class="mt-3" style="max-width:200px">
-                    <label class="form-label">Status</label>
-                    <select id="eStatus" name="Form.Status" class="form-select"><option>Active</option><option>Inactive</option></select>
+                <label class="form-label fw-semibold" id="eValueLabel">Value</label>
+                <div id="eValueContainer">
+                    <input type="text" name="Form.Value" id="eValue" class="form-control" />
                 </div>
             </div>
             <div class="modal-footer"><button type="submit" class="btn btn-warning">Update</button></div>
@@ -432,6 +462,7 @@
             <div class="modal-body">
                 <input type="hidden" name="FilterYear" value="@Model.FilterYear" />
                 <input type="hidden" name="FilterWeek" value="@Model.FilterWeek" />
+                <input type="hidden" name="FilterHalkahId" value="@Model.FilterHalkahId" />
                 <input type="hidden" name="ActiveTab" value="types" />
 
                 <label class="form-label">Type Name</label>
@@ -473,6 +504,7 @@
             <div class="modal-body">
                 <input type="hidden" name="FilterYear" value="@Model.FilterYear" />
                 <input type="hidden" name="FilterWeek" value="@Model.FilterWeek" />
+                <input type="hidden" name="FilterHalkahId" value="@Model.FilterHalkahId" />
                 <input type="hidden" name="ActiveTab" value="types" />
                 <input type="hidden" id="etId" name="TypeForm.Id" />
 
@@ -507,11 +539,18 @@
 
 @section Scripts {
 <script>
-const amalTypes        = @Html.Raw(amalTypeJson);
-const filledData       = @Html.Raw(filledDataJson);
-const serverFilterYear = @Model.FilterYear;
-const serverFilterWeek = @Model.FilterWeek;
-const isAdmin          = @(isAdmin ? "true" : "false");
+const amalTypes           = @Html.Raw(amalTypeJson);
+const filledData          = @Html.Raw(filledDataJson);
+const prevFilledData      = @Html.Raw(prevFilledDataJson);
+const mohalaOptions       = @Html.Raw(mohalaOptionsJson);
+const filledCombinations  = new Set(@Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.FilledCombinations)));
+const serverFilterYear    = @Model.FilterYear;
+const serverFilterWeek    = @Model.FilterWeek;
+const serverFilterHalkahId = '@Html.Raw(Model.FilterHalkahId)';
+const isAdmin             = @(isAdmin ? "true" : "false");
+const isLoggedIn          = @(isLoggedIn ? "true" : "false");
+const userMohalaId        = '@Model.UserMohalaId';
+const userMohalaName      = '@Html.Raw((HttpContext.Session.GetString("MohalaName") ?? "").Replace("'", "\\'"))';
 
 /* ══════════════════════════════════════════
    ISO Week helpers
@@ -568,9 +607,12 @@ function onFilterYearChange() {
 }
 
 function navigateFilter() {
-    const year = document.getElementById('filterYear').value;
-    const week = document.getElementById('filterWeek').value;
-    window.location.href = `?FilterYear=${year}&FilterWeek=${week}&ActiveTab=records`;
+    const year    = document.getElementById('filterYear').value;
+    const week    = document.getElementById('filterWeek').value;
+    const halkahEl = document.getElementById('filterHalkah');
+    const halkah  = halkahEl ? halkahEl.value : serverFilterHalkahId;
+    const halkahParam = halkah ? `&FilterHalkahId=${encodeURIComponent(halkah)}` : '';
+    window.location.href = `?FilterYear=${year}&FilterWeek=${week}${halkahParam}&ActiveTab=records`;
 }
 
 /* ══════════════════════════════════════════
@@ -590,7 +632,7 @@ function viewMohala(mohalaId, mohalaName) {
             '<p class="text-center text-muted py-4"><i class="bi bi-inbox me-1"></i>No records found.</p>';
     } else {
         const rows = records.map(r => `
-            <tr>
+            <tr data-record-id="${r.id}">
                 <td class="fw-500 align-middle">${escHtml(r.typeName)}</td>
                 <td class="align-middle">${escHtml(r.value)}</td>
                 <td class="align-middle">
@@ -598,11 +640,17 @@ function viewMohala(mohalaId, mohalaName) {
                 </td>
                 <td class="text-muted small align-middle">${escHtml(r.pic)}</td>
                 <td class="align-middle" style="white-space:nowrap">
-                    <button class="btn btn-warning btn-sm"
-                        onclick="editFromView('${r.id}','${r.mohalaId}','${r.typeId}','${r.weekDate}',${JSON.stringify(r.value)},'${r.status}')">
+                    ${isLoggedIn ? `<button class="btn btn-warning btn-sm"
+                        data-rec-id="${r.id}"
+                        data-mohala-id="${r.mohalaId}"
+                        data-type-id="${r.typeId}"
+                        data-week-date="${r.weekDate}"
+                        data-value="${escHtml(r.value)}"
+                        data-status="${r.status}"
+                        onclick="editFromViewBtn(this)">
                         <i class="bi bi-pencil-fill"></i>
-                    </button>
-                    ${isAdmin ? `<button class="btn btn-danger btn-sm" onclick="deleteRecord('${r.id}')"><i class="bi bi-trash-fill"></i></button>` : ''}
+                    </button>` : ''}
+                    ${isAdmin ? `<button class="btn btn-danger btn-sm" onclick="deleteRecord('${r.id}','${r.mohalaId}')"><i class="bi bi-trash-fill"></i></button>` : ''}
                 </td>
             </tr>
         `).join('');
@@ -618,42 +666,119 @@ function viewMohala(mohalaId, mohalaName) {
     new bootstrap.Modal(document.getElementById('viewRecordModal')).show();
 }
 
-function deleteRecord(id) {
+async function deleteRecord(id, mohalaId) {
     if (!confirm('Delete this record?')) return;
-    document.getElementById('del-' + id).submit();
+    const form = document.getElementById('del-' + id);
+    if (!form) return;
+    try {
+        await fetch(form.action, { method: 'POST', body: new FormData(form) });
+        // Remove from local data
+        if (filledData[mohalaId]) {
+            filledData[mohalaId] = filledData[mohalaId].filter(r => r.id !== id);
+        }
+        // Remove row from modal table
+        document.querySelector(`tr[data-record-id="${id}"]`)?.remove();
+        // If no records left, close modal and reload page to update badges
+        if (!filledData[mohalaId]?.length) {
+            bootstrap.Modal.getInstance(document.getElementById('viewRecordModal'))?.hide();
+            window.location.reload();
+        }
+    } catch(e) {
+        alert('Failed to delete: ' + e.message);
+    }
+}
+
+function editFromViewBtn(btn) {
+    const d = btn.dataset;
+    editFromView(d.recId, d.mohalaId, d.typeId, d.weekDate, d.value, d.status);
 }
 
 function editFromView(id, mohalaId, amalTypeId, weekDate, value, status) {
-    bootstrap.Modal.getInstance(document.getElementById('viewRecordModal'))?.hide();
-    setTimeout(() => {
+    const viewModalEl = document.getElementById('viewRecordModal');
+    const handler = () => {
+        viewModalEl.removeEventListener('hidden.bs.modal', handler);
         setEditRecord(id, mohalaId, amalTypeId, weekDate, value, status);
         new bootstrap.Modal(document.getElementById('editRecordModal')).show();
-    }, 350);
+    };
+    viewModalEl.addEventListener('hidden.bs.modal', handler);
+    bootstrap.Modal.getInstance(viewModalEl)?.hide();
 }
 
 /* ══════════════════════════════════════════
    ADD RECORD MODAL — Year / Week selects
    ══════════════════════════════════════════ */
-function openAddForMohala(mohalaId, mohalaName) {
-    const modal = document.getElementById('addRecordModal');
-    modal.dataset.preMohalaId   = mohalaId;
-    modal.dataset.preMohalaName = mohalaName;
+/* ══════════════════════════════════════════
+   OPEN ADD MODAL helpers
+   ══════════════════════════════════════════ */
+function setMohalaReadonly(mohalaId, mohalaName) {
+    document.getElementById('addMohalaId').value   = mohalaId;
+    document.getElementById('addMohalaName').value = mohalaName;
+    document.getElementById('addMohalaField').innerHTML =
+        `<input class="form-control" value="${escHtml(mohalaName)}" readonly style="background:var(--g50);font-weight:600" />`;
+    updatePrevValues(mohalaId);
+    checkIfFilled();
 }
 
-document.getElementById('addRecordModal').addEventListener('show.bs.modal', function () {
-    buildAddYearOptions();
-    const preMohalaId   = this.dataset.preMohalaId || '';
-    const preMohalaName = this.dataset.preMohalaName || '';
-    if (preMohalaId) {
-        const sel = document.getElementById('addMohalaSelect');
-        if (sel) {
-            sel.value = preMohalaId;
-            document.getElementById('addMohalaName').value = preMohalaName;
-        }
-        delete this.dataset.preMohalaId;
-        delete this.dataset.preMohalaName;
+function setMohalaDropdown() {
+    const opts = mohalaOptions.map(m =>
+        `<option value="${escHtml(m.id)}">${escHtml(m.name)}</option>`).join('');
+    document.getElementById('addMohalaField').innerHTML =
+        `<select class="form-select" required onchange="onMohalaChange(this)">
+            <option value="">-- Select Mohala --</option>${opts}
+         </select>`;
+    document.getElementById('addMohalaId').value   = '';
+    document.getElementById('addMohalaName').value = '';
+    updatePrevValues('');
+}
+
+function onMohalaChange(sel) {
+    document.getElementById('addMohalaId').value   = sel.value;
+    document.getElementById('addMohalaName').value = sel.options[sel.selectedIndex]?.text ?? '';
+    updatePrevValues(sel.value);
+    checkIfFilled();
+}
+
+function checkIfFilled() {
+    const mohalaId = document.getElementById('addMohalaId').value;
+    const year     = document.getElementById('addYear')?.value ?? '';
+    const week     = document.getElementById('addWeek')?.value ?? '';
+    const key      = `${mohalaId}_${year}_${week}`;
+    const isFilled = mohalaId && year && week && filledCombinations.has(key);
+
+    const saveBtn = document.getElementById('addSaveBtn');
+    const msg     = document.getElementById('alreadyFilledMsg');
+    if (saveBtn) saveBtn.disabled = !!isFilled;
+    if (msg)     msg.style.display = isFilled ? '' : 'none';
+}
+
+function updatePrevValues(mohalaId) {
+    const records = prevFilledData[mohalaId] || [];
+    document.querySelectorAll('[id^="prev-"]').forEach(cell => {
+        const typeId = cell.id.replace('prev-', '');
+        const rec    = records.find(r => r.typeId === typeId);
+        cell.textContent = rec ? rec.value : '—';
+        cell.style.color = rec ? 'var(--g700)' : '';
+    });
+}
+
+// Called from "Add Record" button in filter bar
+function openAddModal() {
+    if (isAdmin) {
+        setMohalaDropdown();
+    } else {
+        setMohalaReadonly(userMohalaId, userMohalaName);
     }
-});
+    buildAddYearOptions();
+    new bootstrap.Modal(document.getElementById('addRecordModal')).show();
+}
+
+// Called from "+ Add" button in table row
+function openAddForMohala(mohalaId, mohalaName) {
+    setMohalaReadonly(mohalaId, mohalaName);
+    buildAddYearOptions();
+    new bootstrap.Modal(document.getElementById('addRecordModal')).show();
+}
+
 
 function buildAddYearOptions() {
     const now = new Date();
@@ -692,6 +817,7 @@ function buildAddWeekOptions(selYear, selWeek) {
         if (w === selWeek) opt.selected = true;
         weekSel.appendChild(opt);
     }
+    checkIfFilled();
 }
 
 /* ══════════════════════════════════════════
@@ -742,16 +868,21 @@ function onTypeChange(prefix, selectEl) {
 }
 
 function setEditRecord(id, mohalaId, amalTypeId, weekDate, value, status) {
-    document.getElementById('eId').value = id;
-    const ms = document.getElementById('eMohalaId');
-    ms.value = mohalaId;
-    document.getElementById('eMohalaName').value = ms.options[ms.selectedIndex]?.text ?? '';
-    const ts = document.getElementById('eAmalTypeId');
-    ts.value = amalTypeId;
-    document.getElementById('eAmalTypeName').value = ts.options[ts.selectedIndex]?.text ?? '';
-    document.getElementById('eWeekDate').value = weekDate;
-    document.getElementById('eStatus').value   = status;
     const t = amalTypes.find(x => x.id === amalTypeId);
+    const mohalaName = mohalaOptions.find(m => m.id === mohalaId)?.name ?? mohalaId;
+
+    document.getElementById('eId').value           = id;
+    document.getElementById('eFormMohalaId').value   = mohalaId;
+    document.getElementById('eFormMohalaName').value = mohalaName;
+    document.getElementById('eFormTypeId').value     = amalTypeId;
+    document.getElementById('eFormTypeName').value   = t?.name ?? amalTypeId;
+    document.getElementById('eFormWeekDate').value   = weekDate;
+    document.getElementById('eFormStatus').value     = status;
+
+    document.getElementById('eMohalaDisplay').textContent = mohalaName;
+    document.getElementById('eTypeDisplay').textContent   = t?.name ?? amalTypeId;
+    document.getElementById('eDateDisplay').textContent   = weekDate;
+
     if (t) {
         buildValueInput('e', t.valueType, t.dropdownOptions, value);
     } else {

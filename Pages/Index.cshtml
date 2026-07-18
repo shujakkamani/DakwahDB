@@ -4,13 +4,17 @@
 
 <div class="welcome-banner">
     <div>
-        <p class="welcome-title">Assalamualaikum, @Model.UserName 👋</p>
-        <p class="welcome-sub">Here's an overview of your Dakwah system today.</p>
+        <p class="welcome-title">Assalamualaikum@(string.IsNullOrEmpty(Model.UserName) ? "" : ", " + Model.UserName) 👋</p>
+        <p class="welcome-sub">Here's an overview of the Dakwah system today.</p>
     </div>
-    <span class="welcome-role">@Model.Role</span>
+    @if (!string.IsNullOrEmpty(Model.Role))
+    {
+        <span class="welcome-role">@Model.Role</span>
+    }
 </div>
 
-<div class="stat-grid">
+<!-- Stat Cards -->
+<div class="stat-grid mb-4">
     <a class="stat-card sc-g" asp-page="/Manage/Halkah">
         <div class="stat-icon"><i class="bi bi-diagram-3-fill"></i></div>
         <div class="stat-info">
@@ -47,3 +51,142 @@
         </div>
     </a>
 </div>
+
+<!-- Row 1: two doughnut charts -->
+<div class="dash-row mb-4">
+    <div class="dash-chart-card">
+        <div class="dash-chart-title">Karkun by Pengalaman</div>
+        <div class="dash-chart-wrap"><canvas id="chartPengalaman"></canvas></div>
+    </div>
+    <div class="dash-chart-card">
+        <div class="dash-chart-title">Karkun by Category</div>
+        <div class="dash-chart-wrap"><canvas id="chartCategory"></canvas></div>
+    </div>
+    @if (Model.AzamTypeLabels.Any())
+    {
+    <div class="dash-chart-card">
+        <div class="dash-chart-title">Azam by Type</div>
+        <div class="dash-chart-wrap"><canvas id="chartAzam"></canvas></div>
+    </div>
+    }
+</div>
+
+<!-- Row 2: Karkun per Mohala bar chart -->
+@if (Model.MohalaLabels.Any())
+{
+<div class="dash-chart-card dash-chart-wide mb-4">
+    <div class="dash-chart-title">Karkun per Mohala</div>
+    <div style="height:220px"><canvas id="chartMohala"></canvas></div>
+</div>
+}
+
+<!-- Row 3: Amal weekly trend -->
+<div class="dash-chart-card dash-chart-wide mb-4">
+    <div class="dash-chart-title">Amal — Weekly Activity (last 8 weeks)</div>
+    <div style="height:220px"><canvas id="chartAmal"></canvas></div>
+</div>
+
+@section Scripts {
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<script>
+const g800 = '#1b4332', g700 = '#2d6a4f', g600 = '#40916c', g500 = '#52b788',
+      g300 = '#95d5b2', g200 = '#b7e4c7', g100 = '#d8f3dc',
+      y500 = '#f4c430', red = '#e05252', teal = '#0d9488', blue = '#3b82f6', purple = '#8b5cf6';
+
+// ── Karkun Pengalaman doughnut ─────────────────────────────
+new Chart(document.getElementById('chartPengalaman'), {
+    type: 'doughnut',
+    data: {
+        labels: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.PengalamanLabels)),
+        datasets: [{ data: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.PengalamanValues)),
+            backgroundColor: [g700, g500, y500, teal, blue, purple, red, g300], borderWidth: 0 }]
+    },
+    options: {
+        plugins: { legend: { position: 'bottom', labels: { font: { size: 12 } } } },
+        cutout: '65%'
+    }
+});
+
+// ── Karkun Category doughnut ───────────────────────────────
+new Chart(document.getElementById('chartCategory'), {
+    type: 'doughnut',
+    data: {
+        labels: ['Ulamak', 'Rijal', 'Other'],
+        datasets: [{ data: [@Model.KarkunUlamak, @Model.KarkunRijal,
+            @(Model.KarkunCount - Model.KarkunUlamak - Model.KarkunRijal)],
+            backgroundColor: [g700, y500, g300], borderWidth: 0 }]
+    },
+    options: {
+        plugins: { legend: { position: 'bottom', labels: { font: { size: 12 } } } },
+        cutout: '65%'
+    }
+});
+
+@if (Model.AzamTypeLabels.Any())
+{
+<text>
+// ── Azam by Type doughnut ──────────────────────────────────
+new Chart(document.getElementById('chartAzam'), {
+    type: 'doughnut',
+    data: {
+        labels: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.AzamTypeLabels)),
+        datasets: [{ data: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.AzamTypeValues)),
+            backgroundColor: [teal, blue, purple, y500, g500, red], borderWidth: 0 }]
+    },
+    options: {
+        plugins: { legend: { position: 'bottom', labels: { font: { size: 12 } } } },
+        cutout: '65%'
+    }
+});
+</text>
+}
+
+@if (Model.MohalaLabels.Any())
+{
+<text>
+// ── Karkun per Mohala bar ──────────────────────────────────
+new Chart(document.getElementById('chartMohala'), {
+    type: 'bar',
+    data: {
+        labels: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.MohalaLabels)),
+        datasets: [{
+            label: 'Karkun',
+            data: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.MohalaValues)),
+            backgroundColor: g500, borderRadius: 6
+        }]
+    },
+    options: {
+        responsive: true, maintainAspectRatio: false,
+        plugins: { legend: { display: false } },
+        scales: {
+            y: { beginAtZero: true, ticks: { stepSize: 1 }, grid: { color: '#e8f0ea' } },
+            x: { grid: { display: false } }
+        }
+    }
+});
+</text>
+}
+
+// ── Amal weekly line ───────────────────────────────────────
+new Chart(document.getElementById('chartAmal'), {
+    type: 'line',
+    data: {
+        labels: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.AmalWeekLabels)),
+        datasets: [{
+            label: 'Amal entries',
+            data: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.AmalWeekValues)),
+            borderColor: g600, backgroundColor: 'rgba(82,183,136,.12)',
+            borderWidth: 2.5, pointRadius: 4, pointBackgroundColor: g600, fill: true, tension: .35
+        }]
+    },
+    options: {
+        responsive: true, maintainAspectRatio: false,
+        plugins: { legend: { display: false } },
+        scales: {
+            y: { beginAtZero: true, ticks: { stepSize: 1 }, grid: { color: '#e8f0ea' } },
+            x: { grid: { display: false } }
+        }
+    }
+});
+</script>
+}

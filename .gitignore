@@ -1,0 +1,15 @@
+## .NET build output
+bin/
+obj/
+
+## User-specific files
+*.user
+*.suo
+.vs/
+
+## Local tooling / secrets
+.config/dotnet-tools.json
+.claude/settings.local.json
+
+## Publish output
+Properties/PublishProfiles/*.user
