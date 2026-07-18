@@ -1,6 +1,6 @@
 @page
 @model Halkah.Pages.Manage.AmalModel
-@{ ViewData["Title"] = "Amal"; var isAdmin = Model.IsAdmin; var filterHalkahId = Model.FilterHalkahId; }
+@{ ViewData["Title"] = "Amal"; var isAdmin = Model.IsAdmin; var filterHalkahId = Model.FilterHalkahId; var isLoggedIn = !string.IsNullOrEmpty(HttpContext.Session.GetString("UserName")); }
 @{
     var isTypes = Model.ActiveTab == "types";
 
@@ -130,9 +130,12 @@
                 <select id="filterWeek" class="form-select form-select-sm" style="max-width:140px"
                     onchange="navigateFilter()"></select>
                 <div class="ms-auto">
+                    @if (isLoggedIn)
+                    {
                     <button class="btn btn-primary btn-sm" onclick="openAddModal()">
                         <i class="bi bi-plus-lg me-1"></i>Add Record
                     </button>
+                    }
                 </div>
             </div>
 
@@ -545,6 +548,7 @@ const serverFilterYear    = @Model.FilterYear;
 const serverFilterWeek    = @Model.FilterWeek;
 const serverFilterHalkahId = '@Html.Raw(Model.FilterHalkahId)';
 const isAdmin             = @(isAdmin ? "true" : "false");
+const isLoggedIn          = @(isLoggedIn ? "true" : "false");
 const userMohalaId        = '@Model.UserMohalaId';
 const userMohalaName      = '@Html.Raw((HttpContext.Session.GetString("MohalaName") ?? "").Replace("'", "\\'"))';
 
@@ -636,7 +640,7 @@ function viewMohala(mohalaId, mohalaName) {
                 </td>
                 <td class="text-muted small align-middle">${escHtml(r.pic)}</td>
                 <td class="align-middle" style="white-space:nowrap">
-                    <button class="btn btn-warning btn-sm"
+                    ${isLoggedIn ? `<button class="btn btn-warning btn-sm"
                         data-rec-id="${r.id}"
                         data-mohala-id="${r.mohalaId}"
                         data-type-id="${r.typeId}"
@@ -645,7 +649,7 @@ function viewMohala(mohalaId, mohalaName) {
                         data-status="${r.status}"
                         onclick="editFromViewBtn(this)">
                         <i class="bi bi-pencil-fill"></i>
-                    </button>
+                    </button>` : ''}
                     ${isAdmin ? `<button class="btn btn-danger btn-sm" onclick="deleteRecord('${r.id}','${r.mohalaId}')"><i class="bi bi-trash-fill"></i></button>` : ''}
                 </td>
             </tr>

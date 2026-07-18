@@ -39,9 +39,6 @@ public class AmalModel : PageModel
 
     public async Task<IActionResult> OnGetAsync()
     {
-        if (string.IsNullOrEmpty(HttpContext.Session.GetString("UserName")))
-            return RedirectToPage("/Login");
-
         var role = HttpContext.Session.GetString("Role") ?? "";
         IsAdmin = role == "Admin";
         UserMohalaId = HttpContext.Session.GetString("MohalaId") ?? "";
@@ -77,20 +74,14 @@ public class AmalModel : PageModel
                 ? allMohala
                 : allMohala.Where(m => m.HalkahId == FilterHalkahId).ToList();
 
-            // User sees only their own Mohala; Admin sees all in the selected Halkah
-            MohalaList = IsAdmin
-                ? filteredMohala
-                : filteredMohala.Where(m => m.Id == UserMohalaId).ToList();
+            // Everyone sees all Mohala in the selected Halkah
+            MohalaList = filteredMohala;
 
             var allItems = await _db.GetAllAmalAsync();
             Items = allItems.Where(a =>
                 ISOWeek.GetYear(DateTime.SpecifyKind(a.WeekDate, DateTimeKind.Utc))       == FilterYear &&
                 ISOWeek.GetWeekOfYear(DateTime.SpecifyKind(a.WeekDate, DateTimeKind.Utc)) == FilterWeek
             ).ToList();
-
-            // Filter fill-status view to user's mohala for non-admin
-            if (!IsAdmin)
-                Items = Items.Where(a => a.MohalaId == UserMohalaId).ToList();
 
             MohalaFillStatus = Items
                 .GroupBy(a => a.MohalaId)
@@ -108,7 +99,6 @@ public class AmalModel : PageModel
                 ISOWeek.GetYear(DateTime.SpecifyKind(a.WeekDate, DateTimeKind.Utc))       == prevYear &&
                 ISOWeek.GetWeekOfYear(DateTime.SpecifyKind(a.WeekDate, DateTimeKind.Utc)) == prevWeek
             ).ToList();
-            if (!IsAdmin) prevItems = prevItems.Where(a => a.MohalaId == UserMohalaId).ToList();
             PrevMohalaFillStatus = prevItems
                 .GroupBy(a => a.MohalaId)
                 .ToDictionary(g => g.Key, g => g.ToList());
@@ -120,6 +110,9 @@ public class AmalModel : PageModel
     // ── Amal Record handlers ──────────────────────────────────────
     public async Task<IActionResult> OnPostAddAsync()
     {
+        if (string.IsNullOrEmpty(HttpContext.Session.GetString("UserName")))
+            return RedirectToPage();
+
         var role = HttpContext.Session.GetString("Role") ?? "";
         var mohalaId = HttpContext.Session.GetString("MohalaId") ?? "";
 
@@ -183,6 +176,9 @@ public class AmalModel : PageModel
 
     public async Task<IActionResult> OnPostUpdateAsync()
     {
+        if (string.IsNullOrEmpty(HttpContext.Session.GetString("UserName")))
+            return RedirectToPage();
+
         var role = HttpContext.Session.GetString("Role") ?? "";
         var mohalaId = HttpContext.Session.GetString("MohalaId") ?? "";
 
