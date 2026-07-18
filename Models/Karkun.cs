@@ -15,6 +15,7 @@ public class Karkun
     public int Age { get; set; }
     public string PhoneNo { get; set; } = "";
     public string Address { get; set; } = "";
+    public string Location { get; set; } = "";
     public string Username { get; set; } = "";
     public string PasswordHash { get; set; } = "";
     public string Role { get; set; } = "User";
