@@ -1,6 +1,8 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using Halkah.Services;
+using Halkah.Helpers;
+using Halkah.Models;
 
 namespace Halkah.Pages;
 
@@ -35,6 +37,15 @@ public class IndexModel : PageModel
     public List<string> AzamTypeLabels { get; set; } = new();
     public List<int>    AzamTypeValues { get; set; } = new();
 
+    // Global Halkah/Mohala filter
+    public List<HalkahGroup> HalkahList { get; set; } = new();
+    public List<Mohala>      MohalaList { get; set; } = new();
+    public string SelectedHalkahId   { get; set; } = "";
+    public string SelectedMohalaId   { get; set; } = "";
+    public string SelectedHalkahName { get; set; } = "";
+    public string SelectedMohalaName { get; set; } = "";
+    public bool   FilterActive       { get; set; }
+
     public IndexModel(MongoDbService db) => _db = db;
 
     public async Task<IActionResult> OnGetAsync()
@@ -50,7 +61,23 @@ public class IndexModel : PageModel
             var amalList    = await _db.GetAllAmalAsync();
             var azamList    = await _db.GetAllAzamAsync();
 
-            HalkahCount = halkahList.Count;
+            // ── Global Halkah/Mohala view filter ──────────────────
+            HalkahList = halkahList;   // full lists for the dropdowns
+            MohalaList = mohalaList;
+            (SelectedHalkahId, SelectedMohalaId) = FilterCookie.Read(Request);
+            var scope = FilterCookie.ActiveScope(SelectedHalkahId, SelectedMohalaId, mohalaList);
+            if (scope != null)
+            {
+                FilterActive = true;
+                karkunList = karkunList.Where(k => scope.Contains(k.MohalaId)).ToList();
+                amalList   = amalList.Where(a => scope.Contains(a.MohalaId)).ToList();
+                azamList   = azamList.Where(a => scope.Contains(a.MohalaId)).ToList();
+                mohalaList = mohalaList.Where(m => scope.Contains(m.Id!)).ToList();
+                SelectedHalkahName = halkahList.FirstOrDefault(h => h.Id == SelectedHalkahId)?.Name ?? "";
+                SelectedMohalaName = MohalaList.FirstOrDefault(m => m.Id == SelectedMohalaId)?.Name ?? "";
+            }
+
+            HalkahCount = string.IsNullOrEmpty(SelectedHalkahId) ? halkahList.Count : 1;
             MohalaCount = mohalaList.Count;
             KarkunCount = karkunList.Count;
             AmalCount   = amalList.Count;

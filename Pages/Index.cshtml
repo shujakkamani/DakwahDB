@@ -13,6 +13,33 @@
     }
 </div>
 
+<!-- Global Halkah/Mohala filter -->
+<div class="content-card mb-4" style="padding:0">
+    <div class="filter-bar">
+        <span class="filter-label"><i class="bi bi-funnel me-1"></i>Filter</span>
+        <select id="dfHalkah" class="form-select form-select-sm" style="max-width:200px" onchange="onDashHalkahChange()">
+            <option value="">All Halkah</option>
+            @foreach (var h in Model.HalkahList)
+            {
+                <option value="@h.Id" selected="@(h.Id == Model.SelectedHalkahId)">@h.Name</option>
+            }
+        </select>
+        <select id="dfMohala" class="form-select form-select-sm" style="max-width:220px" onchange="onDashMohalaChange()">
+            <option value="">All Mohala</option>
+        </select>
+        @if (Model.FilterActive)
+        {
+            <span class="badge bg-success bg-opacity-10 text-success border border-success border-opacity-25">
+                Showing:
+                @(string.IsNullOrEmpty(Model.SelectedHalkahName) ? "All Halkah" : Model.SelectedHalkahName)@(string.IsNullOrEmpty(Model.SelectedMohalaName) ? "" : " · " + Model.SelectedMohalaName)
+            </span>
+            <button type="button" class="btn btn-outline-secondary btn-sm" onclick="clearHalkahMohalaFilter()">
+                <i class="bi bi-x-lg me-1"></i>Clear
+            </button>
+        }
+    </div>
+</div>
+
 <!-- Stat Cards -->
 <div class="stat-grid mb-4">
     <a class="stat-card sc-g" asp-page="/Manage/Halkah">
@@ -89,6 +116,32 @@
 @section Scripts {
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
 <script>
+// ── Dashboard Halkah/Mohala filter ─────────────────────────
+const dashMohalaData = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(
+    Model.MohalaList.Select(m => new { id = m.Id, halkahId = m.HalkahId, name = m.Name })));
+const dashSelMohala = '@Model.SelectedMohalaId';
+function fillDashMohala() {
+    const hk = document.getElementById('dfHalkah').value;
+    const sel = document.getElementById('dfMohala');
+    const filtered = hk ? dashMohalaData.filter(m => m.halkahId === hk) : dashMohalaData;
+    sel.innerHTML = '<option value="">All Mohala</option>';
+    filtered.forEach(m => {
+        const o = document.createElement('option');
+        o.value = m.id; o.textContent = m.name;
+        if (m.id === dashSelMohala) o.selected = true;
+        sel.appendChild(o);
+    });
+}
+function onDashHalkahChange() {
+    // Changing Halkah clears the Mohala selection
+    applyHalkahMohalaFilter(document.getElementById('dfHalkah').value, '');
+}
+function onDashMohalaChange() {
+    applyHalkahMohalaFilter(document.getElementById('dfHalkah').value,
+                            document.getElementById('dfMohala').value);
+}
+document.addEventListener('DOMContentLoaded', fillDashMohala);
+
 const g800 = '#1b4332', g700 = '#2d6a4f', g600 = '#40916c', g500 = '#52b788',
       g300 = '#95d5b2', g200 = '#b7e4c7', g100 = '#d8f3dc',
       y500 = '#f4c430', red = '#e05252', teal = '#0d9488', blue = '#3b82f6', purple = '#8b5cf6';
