@@ -24,23 +24,16 @@
     <div class="filter-bar">
         <span class="filter-label">Filter</span>
         <input id="fSearch" type="search" class="form-control form-control-sm" style="max-width:200px" placeholder="Search name…" oninput="applyFilter()">
-        @if (isAdmin)
-        {
-            <select id="fHalkah" class="form-select form-select-sm" style="max-width:160px" onchange="applyFilter()">
-                <option value="">All Halkah</option>
-                @foreach (var h in Model.HalkahList)
-                {
-                    <option value="@h.Id">@h.Name</option>
-                }
-            </select>
-            <select id="fMohala" class="form-select form-select-sm" style="max-width:170px" onchange="applyFilter()">
-                <option value="">All Mohala</option>
-                @foreach (var m in Model.MohalaList)
-                {
-                    <option>@m.Name</option>
-                }
-            </select>
-        }
+        <select id="fHalkah" class="form-select form-select-sm" style="max-width:160px" onchange="onKarkunHalkahChange()">
+            <option value="">All Halkah</option>
+            @foreach (var h in Model.HalkahList)
+            {
+                <option value="@h.Id" selected="@(h.Id == Model.SelectedHalkahId)">@h.Name</option>
+            }
+        </select>
+        <select id="fMohala" class="form-select form-select-sm" style="max-width:170px" onchange="onKarkunMohalaChange()">
+            <option value="">All Mohala</option>
+        </select>
         <select id="fCategory" class="form-select form-select-sm" style="max-width:140px" onchange="applyFilter()">
             <option value="">All Category</option>
             <option>Ulamak</option>
@@ -331,6 +324,28 @@
 const allMohalaData = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(
     Model.MohalaList.Select(m => new { id = m.Id, halkahId = m.HalkahId, name = m.Name })));
 const userHalkahId = '@Model.UserHalkahId';
+const karkunSelMohala = '@Model.SelectedMohalaId';
+
+function fillKarkunMohala() {
+    const hk = document.getElementById('fHalkah')?.value ?? '';
+    const sel = document.getElementById('fMohala');
+    if (!sel) return;
+    const filtered = hk ? allMohalaData.filter(m => m.halkahId === hk) : allMohalaData;
+    sel.innerHTML = '<option value="">All Mohala</option>';
+    filtered.forEach(m => {
+        const o = document.createElement('option');
+        o.value = m.id; o.textContent = m.name;
+        if (m.id === karkunSelMohala) o.selected = true;
+        sel.appendChild(o);
+    });
+}
+function onKarkunHalkahChange() {
+    applyHalkahMohalaFilter(document.getElementById('fHalkah').value, '');
+}
+function onKarkunMohalaChange() {
+    applyHalkahMohalaFilter(document.getElementById('fHalkah').value,
+                            document.getElementById('fMohala').value);
+}
 
 function filterMohalaOpts(halkahId, mohalaSelId) {
     const sel = document.getElementById(mohalaSelId);
@@ -452,8 +467,6 @@ function setEdit(btn) {
 
 function applyFilter() {
     const search     = document.getElementById('fSearch').value.toLowerCase();
-    const halkah     = document.getElementById('fHalkah')?.value ?? '';
-    const mohala     = document.getElementById('fMohala')?.value.toLowerCase() ?? '';
     const category   = document.getElementById('fCategory').value.toLowerCase();
     const pengalaman = document.getElementById('fPengalaman').value.toLowerCase();
     const role       = document.getElementById('fRole')?.value.toLowerCase() ?? '';
@@ -467,12 +480,9 @@ function applyFilter() {
         const rowCategory   = row.cells[1]?.textContent.trim().toLowerCase() ?? '';
         const rowMohala     = row.cells[2]?.textContent.trim().toLowerCase() ?? '';
         const rowPengalaman = row.cells[3]?.textContent.trim().toLowerCase() ?? '';
-        const rowHalkahId   = row.dataset.hid ?? '';
         const rowRole       = row.cells[5]?.textContent.trim().toLowerCase() ?? '';
         const rowStatus     = row.cells[7]?.textContent.trim().toLowerCase() ?? '';
         const show = (!search     || rowName.includes(search))
-                  && (!halkah     || rowHalkahId   === halkah)
-                  && (!mohala     || rowMohala     === mohala)
                   && (!category   || rowCategory   === category)
                   && (!pengalaman || rowPengalaman === pengalaman)
                   && (!role       || rowRole       === role)
@@ -485,8 +495,7 @@ function applyFilter() {
 }
 
 document.addEventListener('DOMContentLoaded', () => {
-    const fHalkah = document.getElementById('fHalkah');
-    if (fHalkah && userHalkahId) fHalkah.value = userHalkahId;
+    fillKarkunMohala();
     applyFilter();
 });
 </script>

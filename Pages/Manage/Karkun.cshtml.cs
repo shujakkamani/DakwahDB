@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using Halkah.Models;
 using Halkah.Services;
+using Halkah.Helpers;
 using System.Security.Cryptography;
 using System.Text;
 
@@ -20,6 +21,8 @@ public class KarkunModel : PageModel
     public bool IsAdmin { get; set; } = false;
     public string UserMohalaId { get; set; } = "";
     public string UserHalkahId { get; set; } = "";
+    public string SelectedHalkahId { get; set; } = "";
+    public string SelectedMohalaId { get; set; } = "";
 
     public KarkunModel(MongoDbService db) => _db = db;
 
@@ -36,7 +39,11 @@ public class KarkunModel : PageModel
             HalkahList = await _db.GetAllHalkahAsync();
             UserHalkahId = MohalaList.FirstOrDefault(m => m.Id == UserMohalaId)?.HalkahId ?? "";
 
-            Items = allItems;
+            (SelectedHalkahId, SelectedMohalaId) = FilterCookie.Read(Request);
+            var scope = FilterCookie.ActiveScope(SelectedHalkahId, SelectedMohalaId, MohalaList);
+            Items = scope != null
+                ? allItems.Where(k => scope.Contains(k.MohalaId)).ToList()
+                : allItems;
         }
         catch (Exception ex)
         {
