@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using Halkah.Models;
 using Halkah.Services;
+using Halkah.Helpers;
 
 namespace Halkah.Pages.Manage;
 
@@ -37,6 +38,11 @@ public class AzamModel : PageModel
             MohalaList  = allMohala;
             KarkunList  = await _db.GetAllKarkunAsync();
             Items       = await _db.GetAllAzamAsync();
+
+            var (fH, fM) = FilterCookie.Read(Request);
+            var scope = FilterCookie.ActiveScope(fH, fM, MohalaList);
+            if (scope != null)
+                Items = Items.Where(a => scope.Contains(a.MohalaId)).ToList();
         }
         catch (Exception ex) { ErrorMessage = ex.Message; }
         return Page();
