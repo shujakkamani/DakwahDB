@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using Halkah.Models;
 using Halkah.Services;
+using Halkah.Helpers;
 using System.Globalization;
 
 namespace Halkah.Pages.Manage;
@@ -57,22 +58,30 @@ public class AmalModel : PageModel
             var userMohala = allMohala.FirstOrDefault(m => m.Id == UserMohalaId);
             UserHalkahId = userMohala?.HalkahId ?? "";
 
-            // Non-admin is always locked to their own Halkah
-            if (!IsAdmin)
+            // Halkah default: explicit query wins; else the global cookie;
+            // else a logged-in non-admin defaults to their own Halkah.
+            var (ckHalkahId, ckMohalaId) = FilterCookie.Read(Request);
+            if (Request.Query.ContainsKey("FilterHalkahId"))
+            {
+                // Respect the explicit choice (empty string = All Halkah)
+            }
+            else if (!string.IsNullOrEmpty(ckHalkahId))
+            {
+                FilterHalkahId = ckHalkahId;
+            }
+            else if (!IsAdmin && !string.IsNullOrEmpty(UserHalkahId))
             {
                 FilterHalkahId = UserHalkahId;
             }
-            else if (!Request.Query.ContainsKey("FilterHalkahId"))
-            {
-                // Admin first visit — default to their own Halkah
-                FilterHalkahId = UserHalkahId;
-            }
-            // Admin explicitly chose a value (empty = All Halkah) — respect it
 
             // Filter Mohala by selected Halkah (if any)
             var filteredMohala = string.IsNullOrEmpty(FilterHalkahId)
                 ? allMohala
                 : allMohala.Where(m => m.HalkahId == FilterHalkahId).ToList();
+
+            // If the cookie pins a single Mohala within scope, narrow to it
+            if (!string.IsNullOrEmpty(ckMohalaId) && filteredMohala.Any(m => m.Id == ckMohalaId))
+                filteredMohala = filteredMohala.Where(m => m.Id == ckMohalaId).ToList();
 
             // Everyone sees all Mohala in the selected Halkah
             MohalaList = filteredMohala;

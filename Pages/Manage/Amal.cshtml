@@ -103,7 +103,7 @@
                 @if (isAdmin)
                 {
                     <select id="filterHalkah" class="form-select form-select-sm" style="max-width:180px"
-                        onchange="navigateFilter()">
+                        onchange="setFilterCookie('fltHalkahId', this.value); setFilterCookie('fltMohalaId', ''); navigateFilter()">
                         <option value="">— All Halkah —</option>
                         @foreach (var h in Model.HalkahList.Where(h => h.Status == "Active").OrderBy(h => h.Name))
                         {
@@ -120,9 +120,9 @@
                 }
                 else
                 {
-                    var userHalkah = Model.HalkahList.FirstOrDefault(h => h.Id == Model.UserHalkahId);
+                    var effHalkah = Model.HalkahList.FirstOrDefault(h => h.Id == Model.FilterHalkahId);
                     <input class="form-control form-control-sm" style="max-width:180px;background:var(--g50);font-weight:600"
-                        value="@(userHalkah?.Name ?? "—")" readonly />
+                        value="@(effHalkah?.Name ?? "All Halkah")" readonly />
                 }
                 <span class="filter-label ms-2"><i class="bi bi-calendar3 me-1"></i>Week</span>
                 <select id="filterYear" class="form-select form-select-sm" style="max-width:100px"
