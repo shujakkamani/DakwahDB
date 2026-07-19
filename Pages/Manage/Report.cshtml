@@ -284,6 +284,7 @@
 const baseUrl = '@Url.Page("Report")';
 
 function applyFilter(param, val) {
+    if (param === 'mohala') setFilterCookie('fltMohalaId', val);
     const u = new URL(window.location.href);
     if (param === 'mohala') u.searchParams.set('FilterMohalaId', val);
     if (param === 'month')  u.searchParams.set('FilterMonth', val);
@@ -292,6 +293,8 @@ function applyFilter(param, val) {
 }
 
 function applyHalkahFilter(val) {
+    setFilterCookie('fltHalkahId', val);
+    setFilterCookie('fltMohalaId', '');
     const u = new URL(window.location.href);
     u.searchParams.set('FilterHalkahId', val);
     u.searchParams.delete('FilterMohalaId'); // reset mohala when halkah changes

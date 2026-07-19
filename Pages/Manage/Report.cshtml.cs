@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using Halkah.Models;
 using Halkah.Services;
+using Halkah.Helpers;
 using System.Globalization;
 using System.Text;
 
@@ -63,6 +64,13 @@ public class ReportModel : PageModel
         var now = DateTime.Now;
         if (FilterMonth == 0) FilterMonth = now.Month;
         if (FilterYear  == 0) FilterYear  = now.Year;
+
+        // Seed Halkah/Mohala from the global cookie when not given explicitly
+        var (ckHalkahId, ckMohalaId) = FilterCookie.Read(Request);
+        if (!Request.Query.ContainsKey("FilterHalkahId") && !string.IsNullOrEmpty(ckHalkahId))
+            FilterHalkahId = ckHalkahId;
+        if (!Request.Query.ContainsKey("FilterMohalaId") && !string.IsNullOrEmpty(ckMohalaId))
+            FilterMohalaId = ckMohalaId;
 
         HalkahList   = await _db.GetAllHalkahAsync();
         var allMohala = await _db.GetAllMohalaAsync();
